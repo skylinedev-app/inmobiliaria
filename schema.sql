@@ -133,7 +133,7 @@ CREATE TABLE lotes (
   matricula_inmobiliaria VARCHAR(30) NULL,
   atributos          JSON NULL,                 -- vista, topografía, servicios, esquinero...
   precio_dueno       DECIMAL(14,2) NOT NULL,    -- precio 1: lo que pide el dueño
-  estado             ENUM('disponible','separado','negociacion','vendido','bloqueado')
+  estado             ENUM('disponible','presep','verificando','separado','negociacion','vendido','bloqueado')
                      NOT NULL DEFAULT 'disponible',
   separacion_id      BIGINT UNSIGNED NULL,      -- separación vigente
   version            INT UNSIGNED NOT NULL DEFAULT 1,
@@ -234,7 +234,11 @@ CREATE TABLE separaciones (
   valor_separacion  DECIMAL(14,2) NULL,
   inicia_en         DATETIME NOT NULL,
   vence_en          DATETIME NOT NULL,
-  estado            ENUM('activa','vencida','liberada','convertida','rechazada') NOT NULL DEFAULT 'activa',
+  -- pre: la hizo el vendedor (vence en horas_separacion); verificando: hay pago reportado, no vence;
+  -- activa: la confirmó la inmobiliaria (única que separa de verdad)
+  estado            ENUM('pre','verificando','activa','vencida','liberada','convertida','rechazada') NOT NULL DEFAULT 'pre',
+  confirmada_por    BIGINT UNSIGNED NULL,          -- usuario de la inmobiliaria
+  confirmada_en     DATETIME NULL,
   origen            ENUM('en_linea','sin_conexion') NOT NULL DEFAULT 'en_linea',
   creada_en_dispositivo DATETIME NULL,           -- hora local del vendedor
   motivo_rechazo    VARCHAR(200) NULL,
@@ -296,9 +300,14 @@ CREATE TABLE pagos (
   concepto        ENUM('separacion','cuota_inicial','cuota','saldo','otro') NOT NULL,
   valor           DECIMAL(14,2) NOT NULL,
   fecha           DATE NOT NULL,
-  soporte_url     VARCHAR(255) NULL,
+  metodo          ENUM('wompi','transferencia','consignacion','efectivo','nequi','daviplata','otro') NOT NULL,
+  recibido_por    ENUM('inmobiliaria','vendedor') NOT NULL DEFAULT 'inmobiliaria',
+  estado          ENUM('pendiente','verificado','rechazado','devuelto') NOT NULL DEFAULT 'pendiente',
+  soporte_url     VARCHAR(255) NULL,             -- foto del comprobante
+  transaccion_id  BIGINT UNSIGNED NULL,          -- transacciones_pasarela si fue con QR
   registrado_por  BIGINT UNSIGNED NOT NULL,
-  verificado_por  BIGINT UNSIGNED NULL,          -- el promotor confirma el ingreso
+  verificado_por  BIGINT UNSIGNED NULL,          -- usuario de la inmobiliaria
+  verificado_en   DATETIME NULL,
   creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_pago_uuid (uuid),
   KEY ix_pago_venta (venta_id),
@@ -336,6 +345,106 @@ CREATE TABLE documentos (
   subido_por    BIGINT UNSIGNED NOT NULL,
   creado_en     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY ix_doc_entidad (entidad, entidad_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------------
+-- 3b. Pasarela, enlaces para clientes, aceptaciones y pago de comisiones
+-- ---------------------------------------------------------------------
+
+-- Cuenta Wompi de cada inmobiliaria. Los secretos van cifrados (sodium) y nunca salen del servidor.
+CREATE TABLE pasarelas_pago (
+  id                         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  organizacion_id            BIGINT UNSIGNED NOT NULL,
+  proveedor                  ENUM('wompi') NOT NULL DEFAULT 'wompi',
+  ambiente                   ENUM('pruebas','produccion') NOT NULL DEFAULT 'pruebas',
+  llave_publica              VARCHAR(120) NOT NULL,
+  secreto_integridad_cifrado VARBINARY(255) NOT NULL,
+  secreto_eventos_cifrado    VARBINARY(255) NOT NULL,
+  activa                     TINYINT(1) NOT NULL DEFAULT 1,
+  creado_en                  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_pasarela_org (organizacion_id, proveedor),
+  CONSTRAINT fk_pas_org FOREIGN KEY (organizacion_id) REFERENCES organizaciones(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Cada QR generado y lo que respondió Wompi por evento (no por la redirección del navegador).
+CREATE TABLE transacciones_pasarela (
+  id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  referencia       VARCHAR(60) NOT NULL,
+  pasarela_id      BIGINT UNSIGNED NOT NULL,
+  lote_id          BIGINT UNSIGNED NOT NULL,
+  separacion_id    BIGINT UNSIGNED NULL,
+  vendedor_id      BIGINT UNSIGNED NOT NULL,
+  tipo             ENUM('minimo','total','abono') NOT NULL,
+  monto_centavos   BIGINT UNSIGNED NOT NULL,
+  estado           ENUM('creada','aprobada','rechazada','anulada','error') NOT NULL DEFAULT 'creada',
+  proveedor_id     VARCHAR(80) NULL,              -- id de la transacción en Wompi
+  evento           JSON NULL,                     -- último evento recibido, ya verificado
+  creado_en        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_tx_ref (referencia),
+  KEY ix_tx_lote (lote_id),
+  CONSTRAINT fk_tx_pas FOREIGN KEY (pasarela_id) REFERENCES pasarelas_pago(id),
+  CONSTRAINT fk_tx_lote FOREIGN KEY (lote_id) REFERENCES lotes(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Enlace que el vendedor comparte: el cliente solo ve lo que aquí se define.
+CREATE TABLE enlaces_compartidos (
+  codigo         CHAR(22) PRIMARY KEY,            -- aleatorio, no adivinable
+  vendedor_id    BIGINT UNSIGNED NOT NULL,
+  proyecto_id    BIGINT UNSIGNED NOT NULL,
+  lote_id        BIGINT UNSIGNED NULL,
+  modo           ENUM('lote','plano','ruta') NOT NULL,
+  ajuste_pct     DECIMAL(5,2) NOT NULL DEFAULT 0,  -- precio 3 = precio 2 × (1 + ajuste)
+  visitas        INT UNSIGNED NOT NULL DEFAULT 0,
+  vence_en       DATETIME NULL,
+  revocado       TINYINT(1) NOT NULL DEFAULT 0,
+  creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_enl_vend (vendedor_id),
+  CONSTRAINT fk_enl_vend FOREIGN KEY (vendedor_id) REFERENCES organizacion_miembros(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Condiciones de separación aceptadas antes de pagar (prueba en caso de desistimiento).
+CREATE TABLE aceptaciones (
+  id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  cliente_id     BIGINT UNSIGNED NOT NULL,
+  separacion_id  BIGINT UNSIGNED NULL,
+  documento      VARCHAR(60) NOT NULL,            -- p. ej. 'condiciones_separacion'
+  version_texto  VARCHAR(20) NOT NULL,
+  hash_texto     CHAR(64) NOT NULL,               -- sha256 del texto mostrado
+  aceptado_en    DATETIME NOT NULL,
+  ip             VARCHAR(45) NULL,
+  dispositivo_id CHAR(36) NULL,
+  KEY ix_acep_cli (cliente_id),
+  CONSTRAINT fk_acep_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE cuentas_cobro (
+  id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  organizacion_id BIGINT UNSIGNED NOT NULL,       -- inmobiliaria que debe
+  vendedor_id    BIGINT UNSIGNED NOT NULL,
+  numero         INT UNSIGNED NOT NULL,
+  total          DECIMAL(14,2) NOT NULL,
+  pdf_url        VARCHAR(255) NULL,
+  estado         ENUM('emitida','pagada','anulada') NOT NULL DEFAULT 'emitida',
+  factura_dian   VARCHAR(60) NULL,                -- CUFE/CUDS cuando se integre la DIAN
+  creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_cc_num (organizacion_id, numero)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Entrega de comisiones al vendedor, con evidencia.
+CREATE TABLE pagos_comision (
+  id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  organizacion_id BIGINT UNSIGNED NOT NULL,
+  vendedor_id    BIGINT UNSIGNED NOT NULL,
+  cuenta_cobro_id BIGINT UNSIGNED NULL,
+  valor          DECIMAL(14,2) NOT NULL,
+  metodo         ENUM('efectivo','transferencia','cheque') NOT NULL,
+  firma_url      VARCHAR(255) NULL,               -- firma en pantalla de quien recibe
+  foto_url       VARCHAR(255) NULL,               -- foto de la entrega
+  pagado_por     BIGINT UNSIGNED NOT NULL,
+  pagado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_pc_vend (vendedor_id),
+  CONSTRAINT fk_pc_cc FOREIGN KEY (cuenta_cobro_id) REFERENCES cuentas_cobro(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------------
@@ -416,10 +525,11 @@ CREATE TABLE suscripciones (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------------
--- Separar un lote: la regla "gana quien llegue primero al servidor"
+-- Pre-separar un lote: la regla "gana quien llegue primero al servidor"
+-- (lotes.estado: disponible → presep → verificando → separado; solo la inmobiliaria pasa a separado)
 -- ---------------------------------------------------------------------
 -- START TRANSACTION;
---   INSERT INTO separaciones (uuid, lote_id, ..., estado) VALUES (?, ?, ..., 'activa');
+--   INSERT INTO separaciones (uuid, lote_id, ..., estado) VALUES (?, ?, ..., 'pre');
 --   UPDATE lotes
 --      SET estado = 'separado', separacion_id = LAST_INSERT_ID(), version = version + 1
 --    WHERE id = ? AND estado = 'disponible';

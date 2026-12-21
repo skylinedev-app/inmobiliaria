@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu lote</title>
+<meta name="claude:search" content="Vista para el cliente final de un lote compartido por un vendedor: mapa satelital con el lote resaltado, su precio, y botones para llegar con Google Maps, Waze o Apple Maps y escribirle al vendedor por WhatsApp. No muestra otros proyectos ni precios internos.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{color-scheme:light;--acc:#f07a2a;--ink:#2b2017;--mute:#7a6a5a;--sand:#f6ead8;--disp:#22a06b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);background:#1d1610;overflow:hidden}
+#map{position:fixed;inset:0}
+.top{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;right:60px;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(255,250,243,.96);border-radius:16px;padding:10px 14px;box-shadow:0 10px 30px -12px rgba(0,0,0,.5);max-width:520px}
+.top b{display:block;line-height:1.2}.top span{font-size:13px;color:var(--mute)}
+.top a{margin-left:auto;flex:none;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:10px 14px;border-radius:999px;min-height:42px;display:flex;align-items:center}
+.sheet{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:2;background:#fffaf3;border-radius:22px;padding:18px;box-shadow:0 20px 50px -16px rgba(0,0,0,.6);max-width:460px;margin:0 auto;max-height:60vh;overflow-y:auto}
+.sheet h1{font-size:26px;margin:0;letter-spacing:-.02em;line-height:1.1}
+.sheet .sub{color:var(--mute);font-size:14px;margin:2px 0 12px}
+.price{font-size:40px;font-weight:800;color:#c4551a;letter-spacing:-.03em;line-height:1.1;margin-bottom:10px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.facts div{background:var(--sand);border-radius:12px;padding:8px}
+.facts span{display:block;font-size:12px;color:var(--mute)}.facts b{font-size:15px}
+.go{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.go a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;text-decoration:none;font-weight:700;font-size:14px;background:var(--ink);color:#fff3e4;text-align:center}
+.go a:first-child{background:var(--acc);color:#fff}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;color:#fff;background:var(--disp);margin-bottom:6px}
+.tag.no{background:#8c8577}
+.note{font-size:12.5px;color:var(--mute);margin:12px 0 0}
+.lbl{font:800 11px/1 "Plus Jakarta Sans",sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.err{position:fixed;inset:0;display:grid;place-items:center;color:#fff3e4;padding:24px;text-align:center}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<header class="top" id="top" hidden><div><b id="t-v"></b><span id="t-p"></span></div><a id="t-wa" target="_blank" rel="noopener">WhatsApp</a></header>
+<section class="sheet" id="sheet" hidden aria-live="polite"></section>
+<div class="err" id="err" hidden><p>Este enlace no es válido o ya venció. Pídele uno nuevo a tu asesor.</p></div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="assets/proyecto.js"></script>
+<script>
+{
+/* En producción el enlace lleva un código aleatorio y el servidor responde solo los lotes y precios de ese enlace.
+   En esta demostración los datos del enlace van codificados en la dirección. */
+const P=window.PROYECTO,$=s=>document.getElementById(s);
+let tk=null;try{tk=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));}catch(e){}
+const BY={};if(P)P.lotes.forEach(l=>BY[l.code]=l);
+if(!P||!tk||!BY[tk.c]||!window.maplibregl){$('err').hidden=false;}
+else{
+ const PCT={alt:7,hor:6,and:8,ind:4},AGN={alt:'Altavista Inmobiliaria',hor:'Horizonte Propiedad Raíz',and:'Casa Andina Bienes Raíces',ind:'Asesor independiente'};
+ const r50=v=>Math.round(v/50000)*50000, fP=v=>'$ '+Math.round(v).toLocaleString('es-CO');
+ const fM=v=>'$ '+(v/1e6).toLocaleString('es-CO',{minimumFractionDigits:2,maximumFractionDigits:2})+' millones';
+ const precio=l=>r50(r50(l.dueno*(1+(PCT[tk.a]||7)/100))*(1+(+tk.k||0)/100));
+ const disp=l=>!P.ini[l.code];
+ const wa=t=>'https://wa.me/57'+String(tk.t||'').replace(/\D/g,'')+'?text='+encodeURIComponent(t);
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const nom=l=>l.tipo==='urbano'?'Manzana '+l.mz+' · lote '+l.n:(l.tipo==='campestre'?'Lote campestre ':'Finca ')+l.n;
+ $('top').hidden=false;$('t-v').textContent=tk.v||'Tu asesor';$('t-p').textContent=AGN[tk.a]||'';
+ $('t-wa').href=wa('Hola '+(tk.v||'')+', vi el lote '+tk.c+' y quiero más información.');
+ document.title=(tk.m==='plano'?'Lotes disponibles':'Lote '+tk.c)+' · '+(tk.v||'');
+
+ function ficha(l){
+  const [lng,lat]=l.c, ok=disp(l)||l.code===tk.c, d=lat.toFixed(6)+','+lng.toFixed(6), p=precio(l);
+  const go='<div class="go"><a href="https://www.google.com/maps/dir/?api=1&destination='+d+'" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?ll='+d+'&navigate=yes" target="_blank" rel="noopener">Waze</a><a href="https://maps.apple.com/?daddr='+d+'" target="_blank" rel="noopener">Apple Maps</a></div>';
+  $('sheet').innerHTML=(tk.m==='ruta'?'<h1>Cómo llegar al lote '+esc(l.code)+'</h1><p class="sub">'+esc(nom(l))+' · '+esc(P.lugar)+'</p>':
+   '<span class="tag'+(ok?'':' no')+'">'+(ok?'Disponible':'No disponible')+'</span><h1>Lote '+esc(l.code)+'</h1><p class="sub">'+esc(nom(l))+' · '+esc(P.lugar)+'</p>'+
+   (ok?'<div class="price">'+fM(p)+'</div><div class="facts"><div><span>Área</span><b>'+l.area.toLocaleString('es-CO')+' m²</b></div><div><span>Por m²</span><b>'+fP(p/l.area)+'</b></div><div><span>Separa con</span><b>'+fP(Math.max(5e5,r50(r50(l.dueno*1.07)*.05)))+'</b></div></div>':'<p class="sub">Pregúntale a tu asesor por lotes parecidos.</p>'))+
+   go+'<p class="note">Elige la aplicación con la que quieres llegar.'+(tk.m==='ruta'?'':' Precio informado por tu asesor; se confirma al separar.')+'</p>';
+  $('sheet').hidden=false;
+ }
+
+ const lote=BY[tk.c], soloUno=tk.m!=='plano';
+ const map=new maplibregl.Map({container:'map',center:lote.c,zoom:soloUno?18.4:16,bearing:7.5,maxZoom:20,attributionControl:{compact:true},
+  style:{version:8,sources:{sat:{type:'raster',tileSize:256,maxzoom:18,attribution:'Imágenes © Esri, Maxar, Earthstar Geographics',
+   tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']}},layers:[{id:'sat',type:'raster',source:'sat'}]}});
+ map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+ map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
+ map.on('load',()=>{
+  const feats=(soloUno?[lote]:P.lotes).map((l,i)=>({type:'Feature',id:i,properties:{code:l.code,ok:disp(l)||l.code===tk.c,yo:l.code===tk.c},geometry:{type:'Polygon',coordinates:[l.ring]}}));
+  map.addSource('lim',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[P.limite]}}});
+  map.addLayer({id:'lim',type:'line',source:'lim',paint:{'line-color':'#fff4e2','line-width':2,'line-dasharray':[3,2]}});
+  map.addSource('l',{type:'geojson',data:{type:'FeatureCollection',features:feats}});
+  map.addLayer({id:'f',type:'fill',source:'l',paint:{'fill-color':['case',['get','yo'],'#f07a2a',['get','ok'],'#22a06b','#8c8577'],'fill-opacity':['case',['get','yo'],.8,.5]}});
+  map.addLayer({id:'o',type:'line',source:'l',paint:{'line-color':'#fff','line-width':['case',['get','yo'],3,1]}});
+  const el=document.createElement('div');el.className='lbl';el.textContent=lote.code;new maplibregl.Marker({element:el}).setLngLat(lote.c).addTo(map);
+  if(!soloUno){map.on('click','f',e=>ficha(BY[e.features[0].properties.code]));
+   const b=new maplibregl.LngLatBounds();P.limite.forEach(p=>b.extend(p));map.fitBounds(b,{padding:{top:90,bottom:280,left:20,right:20},bearing:7.5,duration:0});}
+ });
+ ficha(lote);
+}
+}
+</script>
+</body>
+</html>

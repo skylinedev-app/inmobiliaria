@@ -19,8 +19,8 @@
   <a class="cta" href="#vendedor">Probar como vendedor</a>
  </div>
  <div class="links">
-  <a class="lk-p" href="#demo">Mapa</a><a class="lk-p" href="#problema">Problema</a><a class="lk-p" href="#actores">Actores</a><a class="lk-p" href="#precios">Precios</a><a class="lk-p" href="#modulos">Módulos</a><a class="lk-p" href="#ventas">Flujo de venta</a><a class="lk-p" href="#campo">Sin señal</a><a class="lk-p" href="#planos">Cargar un plano</a><a class="lk-p" href="#tableros">Tableros</a><a class="lk-p" href="#afiliacion">Afiliación</a><a class="lk-p" href="#ruta">Fases</a>
-  <a class="lk-s" href="#arquitectura">Arquitectura</a><a class="lk-s" href="#sincronizacion">Sincronización</a><a class="lk-s" href="#mapas">Mapas</a><a class="lk-s" href="#georreferencia">Georreferencia</a><a class="lk-s" href="#datos">Base de datos</a><a class="lk-s" href="#capacidad">Capacidad</a>
+  <a class="lk-p" href="#demo">Mapa</a><a class="lk-p" href="#problema">Problema</a><a class="lk-p" href="#actores">Actores</a><a class="lk-p" href="#precios">Precios</a><a class="lk-p" href="#modulos">Módulos</a><a class="lk-p" href="#ventas">Flujo de venta</a><a class="lk-p" href="#campo">Sin señal</a><a class="lk-p" href="#pagos">Pagos con QR</a><a class="lk-p" href="#enlace">Enlace al cliente</a><a class="lk-p" href="#cobros">Cobros</a><a class="lk-p" href="#abonos">Abonos</a><a class="lk-p" href="#planos">Cargar un plano</a><a class="lk-p" href="#tableros">Tableros</a><a class="lk-p" href="#afiliacion">Afiliación</a><a class="lk-p" href="#ruta">Fases</a>
+  <a class="lk-s" href="#arquitectura">Arquitectura</a><a class="lk-s" href="#sincronizacion">Sincronización</a><a class="lk-s" href="#wompi">Pagos y enlaces</a><a class="lk-s" href="#mapas">Mapas</a><a class="lk-s" href="#georreferencia">Georreferencia</a><a class="lk-s" href="#datos">Base de datos</a><a class="lk-s" href="#capacidad">Capacidad</a>
  </div>
 </nav>
 
@@ -46,7 +46,8 @@
   <h3>Lo que resuelve Plano Vivo</h3>
   <ul>
    <li><b>Un inventario único por proyecto.</b> Cada lote tiene un estado y un solo dueño de la separación: se acabó la doble venta.</li>
-   <li><b>Separación con reloj.</b> Vence sola a las 48 h (configurable) y avisa al siguiente de la lista de espera.</li>
+   <li><b>Pre-separación con reloj.</b> El vendedor aparta el lote por 48 horas, un plazo ajustable a lo que decida el dueño del proyecto. Si nadie paga, se libera sola y avisa al siguiente de la lista de espera.</li>
+   <li><b>Solo la inmobiliaria separa de verdad.</b> Lo hace cuando ve el dinero: abono en caja, transferencia revisada o pago con QR confirmado por Wompi.</li>
    <li><b>Transparencia entre inmobiliarias.</b> Se ve quién tiene un lote separado y cómo contactarlo para negociar, sin exponer los datos del cliente.</li>
    <li><b>Tres precios sin hojas de cálculo.</b> Dueño, inmobiliaria y vendedor, con la ganancia de cada uno calculada.</li>
    <li><b>Funciona en el lote.</b> El plano se descarga al teléfono y se puede mostrar sin internet.</li>
@@ -59,8 +60,8 @@
  <p>Una persona puede tener varios papeles: un vendedor independiente puede trabajar con dos inmobiliarias, o directamente con el promotor.</p>
  <div class="actors focus">
   <div class="actor"><span class="n">Promotor (dueño)</span><h3>Publica el proyecto</h3><ul><li>Sube el plano del loteo</li><li>Fija el precio 1 de cada lote</li><li>Aprueba qué inmobiliarias venden</li><li>Define horas de separación, cupos y valor de separación</li><li>Confirma abonos y ventas</li></ul></div>
-  <div class="actor"><span class="n">Inmobiliaria</span><h3>Se suscribe y revende</h3><ul><li>Pide afiliarse a proyectos</li><li>Fija su precio 2 (margen % o valor)</li><li>Invita y aprueba vendedores</li><li>Define comisiones y descuento máximo</li><li>Ve ventas, ganancias y ranking</li></ul></div>
-  <div class="actor"><span class="n">Vendedor</span><h3>Vende en campo</h3><ul><li>Se registra solo y pide unirse</li><li>Separa lotes a nombre de su cliente</li><li>Ajusta su precio 3 (descuento o sobreprecio)</li><li>Ve su semana, su mes y sus comisiones</li><li>Trabaja sin señal</li></ul></div>
+  <div class="actor"><span class="n">Inmobiliaria</span><h3>Se suscribe y revende</h3><ul><li>Pide afiliarse a proyectos</li><li>Fija su precio 2 (margen % o valor)</li><li>Invita y aprueba vendedores</li><li>Recibe el dinero y es la única que separa</li><li>Paga comisiones con firma y evidencia</li></ul></div>
+  <div class="actor"><span class="n">Vendedor</span><h3>Vende en campo</h3><ul><li>Se registra solo y pide unirse</li><li>Pre-separa lotes y cobra con QR</li><li>Ajusta su precio 3 (descuento o sobreprecio)</li><li>Sigue los saldos de sus clientes y les escribe por WhatsApp</li><li>Trabaja sin señal</li></ul></div>
   <div class="actor"><span class="n">Cliente</span><h3>Ve una vista limpia</h3><ul><li>Solo el precio que le ofrece su vendedor</li><li>Área y precio por m²</li><li>Enlace para compartir el lote</li><li>Nunca ve márgenes ni otros clientes</li></ul></div>
   <div class="actor"><span class="n">Administrador</span><h3>Opera la plataforma</h3><ul><li>Valida organizaciones (NIT, cámara de comercio)</li><li>Planes y suscripciones</li><li>Soporte y auditoría</li></ul></div>
  </div>
@@ -90,7 +91,7 @@
 </div></section>
 
 <section class="band sand" id="modulos"><div class="in">
- <h2>Nueve módulos, un solo sistema</h2>
+ <h2>Once módulos, un solo sistema</h2>
  <p>Toca un módulo para ver qué hace.</p>
  <div class="mods" id="mods"></div>
 </div></section>
@@ -107,7 +108,7 @@
   </div>
   <div>
    <h3>Reglas que evitan abusos</h3>
-   <ul><li>Máximo de separaciones activas por vendedor (por ejemplo, 3).</li><li>Una separación no se renueva sola: el promotor la extiende.</li><li>Pasar a negociación exige registrar el abono con soporte.</li><li>El promotor puede bloquear lotes (reservados, en trámite).</li></ul>
+   <ul><li>El vendedor solo pre-separa: 48 horas por defecto, o el plazo que defina el dueño del proyecto.</li><li>Solo la inmobiliaria separa, después de verificar el dinero.</li><li>Si el vendedor reporta un pago con comprobante, el lote queda «por verificar» y no vence: no pierde la venta por la demora de la revisión.</li><li>Máximo de pre-separaciones activas por vendedor (por ejemplo, 3).</li><li>El promotor puede bloquear lotes (reservados, en trámite).</li></ul>
   </div>
  </div>
 </div></section>
@@ -115,10 +116,72 @@
 <section class="band dark" id="campo"><div class="in grid2">
  <div>
   <h2>En el lote no hay señal, y aun así se vende</h2>
-  <p class="mute">El vendedor descarga el plano antes de salir. En el terreno lo muestra, ajusta su precio y separa; cuando vuelve la señal, todo se sincroniza solo. Pruébalo en el mapa de arriba: pasa a «Sin conexión», separa un lote y vuelve a conectarte.</p>
+  <p class="mute">El vendedor descarga el plano antes de salir. En el terreno lo muestra, ajusta su precio y pre-separa; cuando vuelve la señal, todo se sincroniza solo. Pruébalo en el mapa de arriba: pasa a «Sin conexión», pre-separa un lote y vuelve a conectarte.</p>
   <a class="btn acc inline" href="#vendedor">Abrir la vista de vendedor</a>
  </div>
  <div><h3>La regla de oro</h3><div class="rules" id="rules"></div></div>
+</div></section>
+
+<section class="band" id="pagos"><div class="in grid2">
+ <div>
+  <h2>El cliente separa con un QR, y el lote queda suyo cuando el dinero llega</h2>
+  <p class="lead">Desde la ficha del lote, el vendedor genera un QR por el valor mínimo para separar o por el total. El cliente lo paga desde su celular con tarjeta, PSE, Nequi o botón Bancolombia, a través de Wompi.</p>
+  <p>El dinero llega directo a la cuenta Wompi de la inmobiliaria, nunca al vendedor ni a la plataforma. Cada inmobiliaria conecta su propia cuenta; si no la conecta, el vendedor sigue usando el abono en caja o la transferencia con comprobante.</p>
+ </div>
+ <div>
+  <h3>Tres formas de llegar a «separado»</h3>
+  <div class="rules">
+   <div class="rule"><span class="k">QR</span><p><b>Pago con Wompi.</b> Cuando Wompi confirma el pago, el lote pasa a separado solo, a nombre del cliente.</p></div>
+   <div class="rule"><span class="k">$</span><p><b>Abono en la inmobiliaria.</b> El vendedor pre-separa por unas horas y lleva al cliente; la caja recibe el dinero y separa.</p></div>
+   <div class="rule"><span class="k">✓</span><p><b>Transferencia con comprobante.</b> El vendedor sube la foto; el lote queda «por verificar» sin vencer hasta que la inmobiliaria confirma o rechaza.</p></div>
+  </div>
+  <p class="note">Abre la vista de vendedor, toca un lote disponible y prueba «QR para separar».</p>
+ </div>
+</div></section>
+
+<section class="band sand" id="enlace"><div class="in grid2">
+ <div>
+  <h2>Un enlace para el cliente que solo muestra lo que el vendedor quiere</h2>
+  <p class="lead">Desde cualquier lote, el vendedor comparte un enlace por WhatsApp. El cliente abre una vista limpia, sin menú y sin salida al resto del sistema.</p>
+  <ul><li><b>Solo este lote:</b> su precio, área y cómo llegar.</li><li><b>Todo el plano con mis precios:</b> los lotes disponibles con los precios de ese vendedor, nada más.</li><li><b>Solo cómo llegar:</b> la ruta hasta el lote, para la visita.</li></ul>
+ </div>
+ <div>
+  <h3>Lo que el cliente nunca ve</h3>
+  <ul><li>Otros proyectos de la plataforma.</li><li>El precio del dueño ni el de la inmobiliaria.</li><li>Quién separó los demás lotes, ni otros clientes.</li></ul>
+  <h3>Cómo llegar</h3>
+  <p>Un toque abre la ruta en Google Maps, Waze o Apple Maps, la que el cliente prefiera, directo a las coordenadas del lote. Útil en un loteo rural donde no hay dirección.</p>
+ </div>
+</div></section>
+
+<section class="band" id="cobros"><div class="in grid2">
+ <div>
+  <h2>El vendedor sabe cuánto le deben, y la inmobiliaria cuánto debe</h2>
+  <h3>Panel del vendedor</h3>
+  <ul><li>Cada venta con su cliente, lo pagado, lo que está por verificar y el saldo.</li><li>Un botón de WhatsApp con el mensaje listo: dónde pagar, a la inmobiliaria o al propio vendedor, según como lo manejen.</li><li>Registro de pagos con foto del comprobante: transferencia, consignación, efectivo, Nequi.</li><li>Su ganancia proyectada, causada y pagada.</li></ul>
+ </div>
+ <div>
+  <h3>Caja de la inmobiliaria</h3>
+  <ul><li>Bandeja de pagos por verificar: confirmar y separar, o rechazar.</li><li>Comisiones por vendedor: causado, pagado y pendiente.</li><li>Pago de comisiones con firma en pantalla de quien recibe y foto de la entrega, como evidencia.</li><li>Cuenta de cobro generada en un clic, lista para imprimir o enviar.</li><li>Más adelante: facturación electrónica con la DIAN, a través de un proveedor tecnológico autorizado.</li></ul>
+  <p class="note">En la vista de vendedor, cambia a «Inmobiliaria» para ver la caja.</p>
+ </div>
+</div></section>
+
+<section class="band sand" id="abonos"><div class="in">
+ <h2>Abonos y desistimientos con reglas claras desde el primer peso</h2>
+ <p class="lead">Si un cliente se arrepiente, la discusión no debería ser si pierde o no su abono, sino qué firmó. La plataforma hace que el cliente acepte las condiciones antes de pagar y guarda esa aceptación con fecha, hora y valor.</p>
+ <div class="grid2">
+  <div class="law focus">
+   <div><b>Definir qué es el abono.</b>Puede ser un abono al precio, que se devuelve si no se firma la promesa, o arras de retracto, que el cliente pierde si desiste y que el vendedor devuelve dobladas si es él quien se retira (Código Civil, arts. 1859 a 1861, y Código de Comercio, art. 866). Tienen que estar escritas antes de recibir el dinero.</div>
+   <div><b>Retracto en ventas a distancia.</b>Si el cliente paga por un enlace o un QR sin haber visitado la oficina, el Estatuto del Consumidor (Ley 1480 de 2011, art. 47) puede darle 5 días hábiles para retractarse con devolución completa.</div>
+   <div><b>Nada de retenciones desproporcionadas.</b>La misma ley prohíbe cláusulas abusivas. Una penalidad por desistir debe ser razonable y conocida de antemano; si no, la Superintendencia de Industria y Comercio puede ordenar devolver.</div>
+  </div>
+  <div class="law focus">
+   <div><b>Lo que proponemos dejar en el documento de separación</b>Valor y destino del abono, plazo para firmar la promesa, qué pasa si el banco niega el crédito, porcentaje máximo retenido por gastos comprobables y plazo de devolución (por ejemplo, 30 días).</div>
+   <div><b>Lo que el sistema guarda</b>La aceptación del cliente (fecha, hora, dispositivo), cada pago con su comprobante, quién lo verificó y cada cambio de estado. Si hay reclamo, la trazabilidad está completa.</div>
+   <div><b>Para la inmobiliaria</b>Devolver por la misma vía en que se recibió y dejar el soporte en el lote. El dinero de separación no se reparte en comisiones hasta que el abono esté en firme.</div>
+  </div>
+ </div>
+ <p class="note">Esto es una guía para el diseño del producto, no asesoría legal. El texto final del documento de separación debe revisarlo un abogado, junto con los conceptos de la SIC sobre separaciones en proyectos inmobiliarios (entre ellos la Circular Externa 004 de 2024).</p>
 </div></section>
 
 <section class="band" id="planos"><div class="in">
@@ -196,7 +259,8 @@
  </div>
  <h3 style="margin-top:34px">Decisiones para validar con ustedes</h3>
  <div class="qs focus">
-  <div class="q"><b>¿Cuántas horas dura una separación y quién puede extenderla?</b><span class="mute">Propuesta: 48 h, extensión solo del promotor.</span></div>
+  <div class="q"><b>¿Cuántas horas dura una pre-separación y quién puede extenderla?</b><span class="mute">Propuesta: 48 h por defecto, ajustable a lo que decida el dueño del proyecto; la extensión, solo él.</span></div>
+  <div class="q"><b>¿Cuál es el valor mínimo para separar?</b><span class="mute">Propuesta: el que fije el dueño por tipo de lote (en la demostración, $ 500.000 o el 5 %).</span></div>
   <div class="q"><b>¿Qué ven las demás inmobiliarias de un lote separado?</b><span class="mute">Propuesta: inmobiliaria, vendedor, teléfono y vencimiento; nunca el cliente.</span></div>
   <div class="q"><b>¿El vendedor puede vender por debajo del precio 2?</b><span class="mute">Propuesta: solo hasta consumir su comisión, con tope que fija la inmobiliaria.</span></div>
   <div class="q"><b>¿Los colores del plano actual significan algo fijo?</b><span class="mute">Si cada color es una inmobiliaria o un vendedor, se pueden cargar como separaciones desde el primer día.</span></div>
@@ -242,7 +306,26 @@ COMMIT;</code></pre>
   <p>Un cron cada 5 minutos marca como vencidas las separaciones pasadas de hora, libera los lotes y avisa al primero de la lista de espera.</p>
  </div>
 </div></section>
-<section class="band sand" id="mapas"><div class="in grid2">
+<section class="band sand" id="wompi"><div class="in grid2">
+ <div>
+  <h2>Wompi: cada inmobiliaria con su propia cuenta</h2>
+  <ul>
+   <li>La inmobiliaria guarda en su perfil la llave pública, el secreto de integridad y el secreto de eventos de su cuenta Wompi. Los secretos se guardan cifrados (por ejemplo, <code>sodium_crypto_secretbox</code> de PHP) y nunca salen del servidor.</li>
+   <li>Para cobrar, PHP crea la referencia y la firma de integridad: SHA-256 de <code>referencia + monto en centavos + moneda + secreto de integridad</code>. Con eso arma la URL del Web Checkout (<code>checkout.wompi.co/p/</code>) que va dentro del QR.</li>
+   <li>Wompi avisa el resultado al endpoint de eventos de la plataforma. El servidor valida el checksum con el secreto de eventos, registra la transacción y, si quedó aprobada, separa el lote en la misma transacción de MySQL.</li>
+   <li>El lote nunca se separa por la redirección del navegador, solo por el evento verificado.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Enlaces para clientes</h3>
+  <p>Cada enlace es un código aleatorio guardado en <code>enlaces_compartidos</code> (vendedor, modo, lote, ajuste de precio, vencimiento). La página del cliente pide al servidor solo esos datos ya calculados: nunca recibe el precio del dueño ni el de la inmobiliaria. En la demostración el enlace lleva los datos codificados, solo para probar.</p>
+  <h3>Comprobantes y evidencias</h3>
+  <p>Las fotos se comprimen en el teléfono (WebP, unos 200 KB), viajan en la cola sin conexión y se guardan fuera de la carpeta pública. Solo las ven el vendedor que las subió y su inmobiliaria.</p>
+  <h3>Facturación electrónica</h3>
+  <p>Fase posterior: integración con un proveedor tecnológico autorizado por la DIAN por API, para la factura de la inmobiliaria y el documento soporte de los vendedores no obligados a facturar.</p>
+ </div>
+</div></section>
+<section class="band" id="mapas"><div class="in grid2">
  <div>
   <h2>El satélite sirve en línea; sin señal, la foto propia</h2>
   <p>Las teselas satelitales de Esri, Google o Mapbox no se pueden descargar masivamente para uso offline sin una licencia que lo permita. La salida recomendada es una <b>ortofoto de dron del propio proyecto</b> (2 a 8 MB en WebP): es más nítida, es propia y se guarda entera en el teléfono. En línea se ve el satélite de fondo; sin conexión, la ortofoto.</p>
@@ -253,7 +336,7 @@ COMMIT;</code></pre>
   <ul><li>Los polígonos van en una sola capa GeoJSON de WebGL: 700 lotes se dibujan sin esfuerzo.</li><li>El color sale del estado en el propio mapa: un cambio no redibuja la página.</li><li>Los números de lote solo se crean al acercarse, y solo los que están en pantalla.</li><li>Un proyecto de 700 lotes pesa unos 60 KB comprimido.</li></ul>
  </div>
 </div></section>
-<section class="band" id="georreferencia"><div class="in grid2">
+<section class="band sand" id="georreferencia"><div class="in grid2">
  <div>
   <h2>Cómo se ubica un plano en foto</h2>
   <p>Con dos puntos se resuelve una transformación de similitud: traslación, giro y una sola escala. Sirve para planos de CAD exportados o escaneados de frente, como el de este caso (0,71 m por píxel, girado 7,5°).</p>
@@ -265,12 +348,12 @@ COMMIT;</code></pre>
   <p>Los polígonos trazados se guardan como GeoJSON en <code>lotes.geometria</code>.</p>
  </div>
 </div></section>
-<section class="band sand" id="datos"><div class="in">
- <h2>Base de datos MySQL: 22 tablas en cinco grupos</h2>
+<section class="band" id="datos"><div class="in">
+ <h2>Base de datos MySQL: 28 tablas en seis grupos</h2>
  <p>El esquema completo está en <a href="schema.sql">schema.sql</a>. Las tablas que se sincronizan llevan <code>version</code>; todo cambio deja una fila en <code>eventos</code>, que sirve a la vez de cursor de sincronización y de trazabilidad.</p>
  <div id="tables"></div>
 </div></section>
-<section class="band" id="capacidad"><div class="in">
+<section class="band sand" id="capacidad"><div class="in">
  <h2>Un VPS de 2 GB atiende a unos 2.000 vendedores conectados a la vez</h2>
  <p>Como cada teléfono trabaja con su copia, el servidor casi solo responde «no hay cambios». Cifras estimadas, para validar con una prueba de carga antes de salir.</p>
  <div class="cap" id="cap"></div>
@@ -316,6 +399,7 @@ COMMIT;</code></pre>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="assets/proyecto.js"></script>
 <script src="assets/mapa.js"></script>
 <script src="assets/ubicar.js"></script>
