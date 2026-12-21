@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano Vivo · propuesta</title>
+<meta name="claude:search" content="Propuesta de una plataforma para vender lotes entre varias inmobiliarias sobre un plano satelital compartido. Muestra un mapa con los polígonos de cada lote coloreados por estado, los tres precios (dueño, inmobiliaria, vendedor), la separación con modo sin conexión, y explica módulos, base de datos MySQL, sincronización y capacidad del servidor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fffaf3,#17120d);--sand:light-dark(#f6ead8,#231a12);--card:light-dark(#ffffff,#211913);
+ --ink:light-dark(#2b2017,#f5ebdf);--mute:light-dark(#7a6a5a,#b9a894);--line:light-dark(#ead9c2,#3a2d22);
+ --acc:#f07a2a;--acc2:light-dark(#c4551a,#ff9b57);--olive:light-dark(#5d7a3a,#a6c47e);
+ --disp:#22a06b;--sep:#f5a524;--neg:#ef6a45;--ven:#b4304a;--blo:#8c8577}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;letter-spacing:-.02em}
+h1{font-size:clamp(32px,4.6vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+h3{font-size:19px;font-weight:700}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--acc2)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px}
+pre{background:light-dark(#2b2017,#0f0b08);color:#f7e7d3;padding:18px;border-radius:14px;overflow-x:auto;line-height:1.5}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.sand{background:var(--sand)}
+.dark{background:light-dark(#2b2017,#0f0b08);color:#f7ebdd}
+.dark .mute{color:#cdb9a3}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+.scroll{overflow-x:auto}
+/* nav */
+nav.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .in{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px);max-width:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;flex:none}
+.brand i{width:28px;height:28px;border-radius:8px;background:conic-gradient(from 200deg,var(--disp) 0 25%,var(--sep) 0 50%,var(--neg) 0 75%,var(--acc) 0);display:block}
+.links{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;font-size:14px;font-weight:600}
+.links a{color:var(--ink);text-decoration:none;flex:none;opacity:.8;padding-block:10px}
+.links a:hover{opacity:1;color:var(--acc2)}
+/* hero */
+.hero{padding:clamp(22px,3vw,40px) max(5vw,16px) 0}
+.hero .in{display:grid;gap:10px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}
+.hero p{font-size:17px;color:var(--mute)}
+@media(max-width:860px){.hero .in{grid-template-columns:1fr}}
+/* app */
+#app{margin-top:18px;padding-inline:max(2vw,10px);padding-bottom:28px}
+.shell{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;height:min(82vh,820px);min-height:560px;border-radius:22px;overflow:hidden;background:var(--card);box-shadow:0 30px 60px -30px rgba(80,40,10,.35),0 0 0 1px var(--line);max-width:1600px;margin:0 auto}
+@media(max-width:900px){.shell{grid-template-columns:1fr;height:auto}.mapw{height:62vh;min-height:420px}}
+.mapw{position:relative}
+#map{position:absolute;inset:0}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--sand);color:var(--mute);font-weight:600}
+.bar{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:3;pointer-events:none}
+.bar>*{pointer-events:auto}
+.pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,250,243,.94);color:#2b2017;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;border:0;box-shadow:0 6px 18px -8px rgba(0,0,0,.4);min-height:40px;cursor:pointer;font-family:inherit}
+.pill:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pill .dot{width:10px;height:10px;border-radius:50%}
+.pill.off{background:#2b2017;color:#ffe9cf}
+.pill[aria-pressed=true]{box-shadow:0 0 0 2px #2b2017 inset,0 6px 18px -8px rgba(0,0,0,.4)}
+.roles{margin-left:auto;display:flex;background:rgba(255,250,243,.94);border-radius:999px;padding:4px;box-shadow:0 6px 18px -8px rgba(0,0,0,.4)}
+.roles button{border:0;background:none;font:700 13px/1 inherit;font-family:inherit;color:#5a4a3b;padding:10px 12px;border-radius:999px;cursor:pointer;min-height:36px}
+.roles button[aria-pressed=true]{background:#2b2017;color:#fff3e4}
+.legend{position:absolute;left:12px;bottom:28px;z-index:3;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 24px)}
+.legend .pill{min-height:36px;padding:6px 12px;font-size:13px}
+.legend .pill b{font-weight:800}
+.warn{flex-basis:100%;background:#2b2017;color:#ffeedd;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);max-width:560px}
+.warn b{color:#ffb070}
+.lbl{font:800 11px/1 "Plus Jakarta Sans",sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);pointer-events:none;white-space:nowrap}
+.far .lbl{display:none}
+/* panel */
+.panel{border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;background:var(--card)}
+@media(max-width:900px){.panel{border-left:0;border-top:1px solid var(--line)}}
+.pscroll{overflow-y:auto;padding:18px 18px 8px;flex:1}
+.lhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.lhead h3{font-size:26px;margin:0}
+.tag{display:inline-block;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.facts{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:14px;margin:4px 0 14px}
+.prices{display:grid;gap:8px;margin-bottom:14px}
+.prow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px;border-radius:12px;background:var(--sand)}
+.prow span{font-size:14px;color:var(--mute)}
+.prow b{font-size:17px;white-space:nowrap}
+.prow.big{background:var(--acc);color:#fff}
+.prow.big span{color:#fff;opacity:.9}
+.prow.big b{font-size:24px}
+.prow.gain b{color:var(--olive)}
+.prow.loss b{color:var(--ven)}
+.chain{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:4px 0 14px}
+.chain div{height:100%}
+.slider{display:grid;gap:6px;margin:6px 0 14px}
+.slider label{font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.who{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.who b{font-size:15px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 16px;min-height:46px;font:700 15px/1 inherit;font-family:inherit;cursor:pointer;background:#2b2017;color:#fff3e4;width:100%}
+.btn.acc{background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.field{display:grid;gap:6px;margin-bottom:10px}
+.field label{font-size:14px;font-weight:600}
+.field input{font:16px inherit;font-family:inherit;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.feed{border-top:1px solid var(--line);padding:12px 18px 14px;max-height:34%;overflow-y:auto;background:var(--bg)}
+.feed h4{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:700}
+.feed ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.feed li{font-size:13.5px;line-height:1.4;display:grid;grid-template-columns:44px 1fr;gap:8px}
+.feed li time{color:var(--mute);font-variant-numeric:tabular-nums}
+.feed li.ok span{color:var(--olive);font-weight:600}
+.feed li.ko span{color:var(--ven);font-weight:600}
+.feed li.pend span{color:var(--acc2);font-weight:600}
+.flash{animation:fl 1.2s ease}
+@keyframes fl{from{background:color-mix(in srgb,var(--acc) 30%,transparent)}to{background:transparent}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}html{scroll-behavior:auto}}
+.sample{font-size:13px;color:var(--mute);text-align:center;margin:10px 0 0}
+/* sections */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.lead{font-size:19px;max-width:60ch}
+.actors{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:22px}
+.actor{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 0 0 1px var(--line)}
+.actor .n{font-size:14px;font-weight:800;color:var(--acc2)}
+.actor h3{margin-top:4px}
+.actor ul{margin:0;padding-left:18px;font-size:15px}
+.price3{display:grid;gap:10px;margin:20px 0}
+.p3{display:grid;grid-template-columns:170px minmax(0,1fr) 120px;align-items:center;gap:12px;font-size:15px}
+.p3 .b{height:34px;border-radius:8px;display:flex;align-items:center;padding-inline:10px;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden}
+.p3 .v{font-weight:800;text-align:right}
+@media(max-width:600px){.p3{grid-template-columns:1fr 100px}.p3 .b{grid-column:1/-1;order:3}}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2px;background:var(--line);border-radius:18px;overflow:hidden;margin-top:24px}
+.mod{background:var(--bg);padding:20px}
+.mod h3{display:flex;gap:10px;align-items:baseline}
+.mod h3 small{font-size:13px;color:var(--acc2);font-weight:800}
+.mod p{font-size:15px;color:var(--mute);margin:0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:22px;counter-reset:s}
+.step{border-radius:16px;padding:16px;color:#fff;position:relative}
+.step b{display:block;font-size:17px;margin-bottom:4px}
+.step p{font-size:14px;margin:0;opacity:.95}
+.arch{display:grid;grid-template-columns:minmax(0,1.1fr) 70px minmax(0,.9fr) 70px minmax(0,.8fr);align-items:stretch;gap:0;margin-top:26px}
+.box{border-radius:18px;padding:18px;background:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.box h3{color:#ffb070}
+.box ul{margin:0;padding-left:18px;font-size:15px}
+.box li{margin-bottom:4px}
+.wire{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;font-size:12px;color:#cdb9a3;text-align:center}
+.wire i{display:block;width:100%;height:2px;background:repeating-linear-gradient(90deg,#ffb070 0 8px,transparent 8px 14px)}
+@media(max-width:900px){.arch{grid-template-columns:1fr}.wire{flex-direction:row;padding:10px 0}.wire i{width:2px;height:28px;background:repeating-linear-gradient(180deg,#ffb070 0 8px,transparent 8px 14px)}}
+.rules{display:grid;gap:12px;margin-top:22px}
+.rule{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
+.rule .k{width:44px;height:44px;border-radius:12px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800}
+.rule p{margin:0;font-size:15px}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:22px}
+.tb{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 0 0 1px var(--line)}
+.tb h3{font-size:16px;font-family:ui-monospace,Consolas,monospace;color:var(--acc2);margin-bottom:6px}
+.tb p{font-size:14px;margin:0 0 6px}
+.tb code{font-size:12.5px;color:var(--mute);display:block;line-height:1.55}
+.grp{margin-top:26px;font-size:14px;font-weight:800;color:var(--olive)}
+.cap{display:grid;gap:14px;margin-top:22px}
+.crow{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:center}
+.crow .t b{display:block;font-size:16px}
+.crow .t span{font-size:13px;color:var(--mute)}
+.cbar{height:44px;border-radius:10px;background:var(--sand);position:relative;overflow:hidden}
+.cbar div{height:100%;border-radius:10px;background:linear-gradient(90deg,var(--acc),#f5a524);display:flex;align-items:center;justify-content:flex-end;padding-inline:12px;color:#fff;font-weight:800;white-space:nowrap;font-size:15px}
+@media(max-width:640px){.crow{grid-template-columns:1fr;gap:6px}}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.kpi{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 0 0 1px var(--line)}
+.kpi span{font-size:13px;color:var(--mute);display:block}
+.kpi b{font-size:clamp(20px,2.4vw,28px);font-weight:800}
+.rank{display:grid;gap:8px}
+.rk{display:grid;grid-template-columns:130px minmax(0,1fr) 90px;gap:10px;align-items:center;font-size:14px}
+.rk .bb{height:22px;border-radius:6px;background:var(--sand);overflow:hidden}
+.rk .bb div{height:100%;background:var(--olive);border-radius:6px}
+.rk b{text-align:right}
+.chk{columns:2 260px;column-gap:32px;margin:18px 0 0;padding-left:18px}
+.chk li{margin-bottom:6px;break-inside:avoid}
+.qs{display:grid;gap:10px;margin-top:20px}
+.q{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 0 0 1px var(--line)}
+.q b{display:block}
+.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:22px}
+.ph{border-top:6px solid var(--acc);background:var(--card);border-radius:14px;padding:16px;box-shadow:0 0 0 1px var(--line)}
+.ph:nth-child(2){border-color:var(--sep)}.ph:nth-child(3){border-color:var(--disp)}.ph:nth-child(4){border-color:var(--olive)}
+.ph span{font-size:13px;font-weight:800;color:var(--mute)}
+.ph ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+footer{padding:28px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700}
+.maplibregl-ctrl-attrib{font-size:11px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav class="top"><div class="in">
+ <div class="brand"><i></i>Plano Vivo</div>
+ <div class="links">
+  <a href="#demo">Mapa</a><a href="#problema">Problema</a><a href="#actores">Actores</a><a href="#precios">Precios</a><a href="#modulos">Módulos</a><a href="#ventas">Flujo de venta</a><a href="#offline">Offline</a><a href="#datos">Base de datos</a><a href="#capacidad">Capacidad</a><a href="#tableros">Tableros</a><a href="#ruta">Fases</a>
+ </div>
+</div></nav>
+
+<header class="hero"><div class="in">
+ <div>
+  <h1>Un solo plano vivo para todos los que venden el proyecto</h1>
+ </div>
+ <p>El promotor publica sus lotes una vez. Cada inmobiliaria y cada vendedor ve, sobre la foto satelital, qué está disponible, quién separó qué y cuánto gana en cada venta, incluso en el terreno sin señal.</p>
+</div></header>
+
+<section id="demo">
+ <div id="app"><div class="shell"><div class="mapw"><div class="loading">Cargando el plano…</div></div><aside class="panel"></aside></div></div>
+</section>
+
+<section class="band" id="problema"><div class="in grid2">
+ <div>
+  <h2>Hoy el estado de un lote vive en un plano de papel y en el WhatsApp de alguien</h2>
+  <p class="lead">Varias inmobiliarias y vendedores independientes ofrecen el mismo proyecto con planos impresos. Nadie sabe al instante qué lote acaba de separar otro, y el cliente se entera tarde.</p>
+ </div>
+ <div>
+  <h3>Lo que resuelve Plano Vivo</h3>
+  <ul>
+   <li><b>Un inventario único por proyecto.</b> Cada lote tiene un estado y un solo dueño de la separación: se acabó la doble venta.</li>
+   <li><b>Separación con reloj.</b> Vence sola a las 48 h (configurable) y avisa al siguiente de la lista de espera.</li>
+   <li><b>Transparencia entre inmobiliarias.</b> Se ve quién tiene un lote separado y cómo contactarlo para negociar, sin exponer los datos del cliente.</li>
+   <li><b>Tres precios sin hojas de cálculo.</b> Dueño, inmobiliaria y vendedor, con la ganancia de cada uno calculada.</li>
+   <li><b>Funciona en el lote.</b> El plano se descarga al teléfono y se puede mostrar sin internet.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band sand" id="actores"><div class="in">
+ <h2>Cinco actores, cada uno con su parte del sistema</h2>
+ <p>Una persona puede tener varios papeles: un vendedor independiente puede trabajar con dos inmobiliarias, o directamente con el promotor.</p>
+ <div class="actors">
+  <div class="actor"><span class="n">Promotor (dueño)</span><h3>Publica el proyecto</h3><ul><li>Carga el plano y los polígonos</li><li>Fija el precio 1 de cada lote</li><li>Aprueba qué inmobiliarias venden</li><li>Define reglas: horas de separación, cupos, valor de separación</li><li>Confirma abonos y ventas</li></ul></div>
+  <div class="actor"><span class="n">Inmobiliaria</span><h3>Se suscribe y revende</h3><ul><li>Pide afiliarse a proyectos</li><li>Fija su precio 2 (margen % o valor)</li><li>Invita y aprueba vendedores</li><li>Define comisiones y descuento máximo</li><li>Ve ventas, ganancias y ranking</li></ul></div>
+  <div class="actor"><span class="n">Vendedor</span><h3>Vende en campo</h3><ul><li>Se registra solo y pide unirse</li><li>Separa lotes a nombre de su cliente</li><li>Ajusta su precio 3 (descuento o sobreprecio)</li><li>Ve su semana, su mes y sus comisiones</li><li>Trabaja sin conexión</li></ul></div>
+  <div class="actor"><span class="n">Cliente</span><h3>Ve una vista limpia</h3><ul><li>Solo el precio que le ofrece su vendedor</li><li>Área, medidas, precio por m²</li><li>Enlace para compartir el lote</li><li>Nunca ve márgenes ni otros clientes</li></ul></div>
+  <div class="actor"><span class="n">Administrador</span><h3>Opera la plataforma</h3><ul><li>Valida organizaciones (NIT, cámara de comercio)</li><li>Planes y suscripciones</li><li>Soporte, auditoría y respaldos</li></ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="precios"><div class="in grid2">
+ <div>
+  <h2>Tres precios por lote, y cada uno ve solo el suyo</h2>
+  <p>El precio se forma en cadena. El sistema guarda los tres y los congela al momento de la venta, para que las comisiones no cambien después.</p>
+  <div class="price3" id="p3"></div>
+  <p class="small mute">Ejemplo: lote de 1.050 m² a $ 205.000 el m², margen de inmobiliaria 7 %, sobreprecio del vendedor 3 %.</p>
+ </div>
+ <div>
+  <h3>Cómo gana cada uno</h3>
+  <table class="stack">
+   <thead><tr><th>Quién</th><th>Gana</th><th>Lo define</th></tr></thead>
+   <tbody>
+    <tr><td>Promotor</td><td>Precio 1 completo</td><td>Él mismo, por lote</td></tr>
+    <tr><td>Inmobiliaria</td><td>Precio 2 − precio 1 − comisión del vendedor</td><td>Margen por proyecto, con excepciones por lote</td></tr>
+    <tr><td>Vendedor</td><td>Comisión % sobre precio 2 + (precio 3 − precio 2)</td><td>La inmobiliaria fija la comisión; el vendedor, su precio 3 dentro del límite</td></tr>
+   </tbody>
+  </table>
+  <p class="note">Si el vendedor da descuento, sale de su propia ganancia: el sistema no deja bajar del límite que fije la inmobiliaria y avisa cuando la ganancia queda en cero.</p>
+  <h3 style="margin-top:22px">Otros modelos que también soporta la tabla de comisiones</h3>
+  <ul>
+   <li>Comisión que paga el promotor directamente (sin margen de inmobiliaria).</li>
+   <li>Comisión del coordinador o de quien refirió al cliente.</li>
+   <li>Comisión causada al firmar la promesa y pagada al recibir la cuota inicial.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band sand" id="modulos"><div class="in">
+ <h2>Nueve módulos sobre una sola base de datos</h2>
+ <div class="mods" id="mods"></div>
+</div></section>
+
+<section class="band" id="ventas"><div class="in">
+ <h2>El ciclo de un lote, del plano a la escritura</h2>
+ <p>Así se maneja normalmente una venta de lotes en Colombia; cada paso queda registrado con fecha, usuario y dispositivo.</p>
+ <div class="steps" id="steps"></div>
+ <div class="grid2" style="margin-top:30px">
+  <div>
+   <h3>¿Quién separó y se puede negociar?</h3>
+   <p>Cuando un lote ya está separado, las demás inmobiliarias ven el nombre de la inmobiliaria, el vendedor, su teléfono y cuánto le falta a la separación para vencer. Pueden anotarse en la lista de espera: si la separación vence o se libera, el primero de la lista recibe el aviso.</p>
+   <p>Cada inmobiliaria decide si muestra el contacto de sus vendedores. Los datos del cliente nunca se comparten.</p>
+  </div>
+  <div>
+   <h3>Reglas que evitan abusos</h3>
+   <ul>
+    <li>Máximo de separaciones activas por vendedor (por ejemplo, 3).</li>
+    <li>Una separación no se renueva sola: el promotor la extiende.</li>
+    <li>Pasar a negociación exige registrar el abono con soporte.</li>
+    <li>El promotor puede bloquear lotes (reservados, en trámite).</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band dark" id="offline"><div class="in">
+ <h2>Todo vive en el teléfono; el servidor solo recibe lo mínimo</h2>
+ <p class="mute">La aplicación es una PWA: se instala desde el navegador, guarda el plano y los datos del proyecto en el dispositivo y trabaja contra esa copia. El servidor PHP solo entrega cambios pequeños y recibe las operaciones.</p>
+ <div class="arch">
+  <div class="box"><h3>Dispositivo del vendedor</h3><ul>
+   <li>JavaScript puro + React embebido (sin compilar)</li>
+   <li>MapLibre GL: mapa por WebGL, fluido al mover y hacer zoom</li>
+   <li>Service Worker: la app abre sin internet</li>
+   <li>IndexedDB: lotes, precios, clientes, cola de operaciones</li>
+   <li>Caché de la ortofoto del proyecto</li>
+  </ul></div>
+  <div class="wire"><span>cambios desde<br>el cursor</span><i></i><span>operaciones<br>en lote</span></div>
+  <div class="box"><h3>API PHP</h3><ul>
+   <li>PHP 8 puro, PDO, sin framework</li>
+   <li><code>GET /paquete</code> descarga inicial con ETag</li>
+   <li><code>GET /cambios?desde=seq</code> responde 304 si no hay nada</li>
+   <li><code>POST /operaciones</code> lote idempotente por uuid</li>
+   <li>Token por dispositivo</li>
+  </ul></div>
+  <div class="wire"><span>PDO</span><i></i><span>transacción</span></div>
+  <div class="box"><h3>MySQL 8</h3><ul>
+   <li>InnoDB, bloqueo por fila</li>
+   <li><code>eventos.seq</code> como cursor</li>
+   <li>Cron cada 5 min para vencimientos</li>
+   <li>Respaldo diario</li>
+  </ul></div>
+ </div>
+ <div class="grid2" style="margin-top:34px">
+  <div>
+   <h3 style="color:#ffb070">La regla de oro sin conexión</h3>
+   <div class="rules" id="rules"></div>
+  </div>
+  <div>
+   <h3 style="color:#ffb070">La separación en el servidor</h3>
+<pre><code>START TRANSACTION;
+INSERT INTO separaciones (uuid, lote_id, ...) VALUES (...);
+UPDATE lotes
+   SET estado = 'separado', version = version + 1
+ WHERE id = :lote AND estado = 'disponible';
+-- 0 filas: otro llegó primero → ROLLBACK
+INSERT INTO eventos (...);
+COMMIT;</code></pre>
+   <p class="mute small">El <code>WHERE estado = 'disponible'</code> hace que dos separaciones simultáneas nunca ganen las dos: MySQL bloquea la fila y solo una actualiza.</p>
+  </div>
+ </div>
+ <div class="grid2" style="margin-top:28px">
+  <div>
+   <h3 style="color:#ffb070">¿Y el mapa satelital sin internet?</h3>
+   <p class="mute">Las teselas satelitales de Esri, Google o Mapbox no se pueden descargar masivamente para uso offline sin una licencia que lo permita. La salida recomendada es una <b style="color:#fff">ortofoto de dron del propio proyecto</b> (2 a 8 MB en WebP): es más nítida, es propia y se guarda entera en el teléfono. En línea se ve el satélite de fondo; sin conexión, la ortofoto.</p>
+  </div>
+  <div>
+   <h3 style="color:#ffb070">¿Tiempo real sin WebSockets?</h3>
+   <p class="mute">En un hosting PHP compartido, mantener conexiones abiertas agota los procesos. Se usa consulta corta cada 20 a 30 s, solo con la app visible, y respuesta 304 cuando nada cambió. El retraso máximo es de medio minuto y la separación siempre se valida en el servidor. Si más adelante se necesita aviso instantáneo, se agrega un servicio de push sin tocar la base.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="datos"><div class="in">
+ <h2>Base de datos MySQL: 22 tablas en cinco grupos</h2>
+ <p>El esquema completo está en <a href="schema.sql">schema.sql</a>. Las tablas que se sincronizan llevan <code>version</code>; todo cambio deja una fila en <code>eventos</code>, que sirve a la vez de cursor de sincronización y de trazabilidad.</p>
+ <div id="tables"></div>
+</div></section>
+
+<section class="band sand" id="info"><div class="in grid2">
+ <div>
+  <h2>Qué guardar de cada inmobiliaria y vendedor</h2>
+  <h3>Inmobiliaria</h3>
+  <ul class="chk">
+   <li>NIT, razón social, nombre comercial</li>
+   <li>Representante legal</li>
+   <li>Cámara de comercio y RUT (archivos)</li>
+   <li>Teléfono, WhatsApp, correo, dirección, municipio</li>
+   <li>Logo y color (para sus fichas y enlaces)</li>
+   <li>Margen por defecto (% o valor)</li>
+   <li>Comisión por defecto a vendedores</li>
+   <li>Descuento máximo permitido al vendedor</li>
+   <li>Si muestra el contacto de sus vendedores</li>
+   <li>Proyectos afiliados y estado de cada afiliación</li>
+  </ul>
+  <h3 style="margin-top:18px">Vendedor</h3>
+  <ul class="chk">
+   <li>Documento, nombres, teléfono, correo</li>
+   <li>Tipo: asesor de planta o independiente</li>
+   <li>RUT si es independiente</li>
+   <li>Inmobiliarias a las que pertenece y su rol</li>
+   <li>Comisión propia (si difiere)</li>
+   <li>Meta mensual</li>
+   <li>Autorización de tratamiento de datos (Ley 1581)</li>
+  </ul>
+ </div>
+ <div>
+  <h2>Lo que más les interesa a ellos</h2>
+  <ul>
+   <li><b>No perder un cliente</b> por ofrecer un lote que ya no estaba.</li>
+   <li><b>Saber cuánto se gana</b> antes de ofrecer, y cuánto se ha ganado en el mes.</li>
+   <li><b>Fichas para enviar al cliente</b> con su marca y su precio, por WhatsApp.</li>
+   <li><b>Documentos del proyecto a mano</b>: licencia, certificado de tradición, reglamento, plano aprobado.</li>
+   <li><b>Seguimiento de pagos</b>: separación, cuota inicial, cuotas, saldo.</li>
+   <li><b>Control del equipo</b>: quién separa, quién cierra, quién deja vencer.</li>
+   <li><b>Más proyectos para vender</b> sin firmar un convenio en papel con cada promotor.</li>
+   <li><b>Para el promotor</b>: ver qué inmobiliaria mueve más, el ritmo de ventas y el recaudo.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band" id="capacidad"><div class="in">
+ <h2>Un VPS de 2 GB atiende a unos 2.000 vendedores conectados a la vez</h2>
+ <p>Como cada teléfono trabaja con su copia, el servidor casi solo responde «no hay cambios». Cifras estimadas, para validar con una prueba de carga antes de salir.</p>
+ <div class="cap" id="cap"></div>
+ <div class="grid2" style="margin-top:30px">
+  <div>
+   <h3>Supuestos del cálculo</h3>
+   <ul>
+    <li>Cada app visible consulta cambios cada 30 s; en segundo plano no consulta.</li>
+    <li>9 de cada 10 consultas responden 304 en 5 a 15 ms; con cambios, menos de 5 KB comprimidos.</li>
+    <li>Un proceso PHP-FPM ocupa unos 30 a 40 MB.</li>
+    <li>El mapa satelital lo sirve el proveedor de mapas, no tu hosting.</li>
+    <li>Un proyecto de 500 lotes pesa unos 40 KB comprimido; la ortofoto, 2 a 8 MB una sola vez.</li>
+   </ul>
+  </div>
+  <div>
+   <h3>Qué tener en cuenta en el hosting</h3>
+   <ul>
+    <li><b>Hosting compartido:</b> el límite real suele ser «procesos de entrada» (20 a 30) y CPU, no la RAM. Sirve para el piloto.</li>
+    <li><b>HTTPS obligatorio:</b> el Service Worker y la instalación de la PWA no funcionan sin él.</li>
+    <li>Activar gzip o brotli, y OPcache de PHP.</li>
+    <li>MySQL: <code>innodb_buffer_pool_size</code> cerca del 40 % de la RAM en un VPS.</li>
+    <li>Cron disponible para vencimientos y respaldos.</li>
+    <li>Fotos y documentos en una carpeta fuera del webroot o en almacenamiento de objetos.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band sand" id="tableros"><div class="in grid2">
+ <div>
+  <h2>El vendedor ve su semana</h2>
+  <div class="kpis">
+   <div class="kpi"><span>Separaciones</span><b>4</b></div>
+   <div class="kpi"><span>Ventas</span><b>2</b></div>
+   <div class="kpi"><span>Ganancia</span><b>$ 13,9 M</b></div>
+  </div>
+  <table class="stack">
+   <thead><tr><th>Lote</th><th>Cliente</th><th>Estado</th><th>Gana</th></tr></thead>
+   <tbody>
+    <tr><td>B-10</td><td>Familia Duque</td><td>Separado, vence en 31 h</td><td>$ 7,1 M</td></tr>
+    <tr><td>A-05</td><td>Jorge Arango</td><td>Promesa firmada</td><td>$ 7,4 M</td></tr>
+    <tr><td>C-07</td><td>Marta Ríos</td><td>Abono de separación</td><td>$ 6,5 M</td></tr>
+   </tbody>
+  </table>
+  <p class="note">La ganancia se proyecta al separar, se causa con la promesa y se marca pagada cuando la inmobiliaria paga.</p>
+ </div>
+ <div>
+  <h2>La inmobiliaria ve a su equipo</h2>
+  <div class="kpis">
+   <div class="kpi"><span>Vendido en el mes</span><b>$ 1.142 M</b></div>
+   <div class="kpi"><span>Margen neto</span><b>$ 58,3 M</b></div>
+   <div class="kpi"><span>Comisiones por pagar</span><b>$ 21,6 M</b></div>
+  </div>
+  <div class="rank" id="rank"></div>
+  <p class="note">Ventas del mes por vendedor. El promotor ve lo mismo, agrupado por inmobiliaria.</p>
+ </div>
+ <p class="sample" style="grid-column:1/-1">Personas, lotes y cifras de ejemplo.</p>
+</div></section>
+
+<section class="band" id="ruta"><div class="in">
+ <h2>Cuatro fases, empezando por el plano que ya resuelve el problema</h2>
+ <div class="road">
+  <div class="ph"><span>Fase 1 · piloto</span><h3>Plano vivo</h3><ul><li>Proyecto, lotes y polígonos</li><li>Usuarios, inmobiliarias y vendedores</li><li>Separar, liberar, vencer</li><li>PWA con modo sin conexión</li></ul></div>
+  <div class="ph"><span>Fase 2</span><h3>Precios y ganancias</h3><ul><li>Precio 2 y precio 3</li><li>Comisiones proyectadas</li><li>Vista de cliente y fichas para WhatsApp</li><li>Lista de espera</li></ul></div>
+  <div class="ph"><span>Fase 3</span><h3>Ventas completas</h3><ul><li>Clientes, promesas, pagos</li><li>Documentos del proyecto</li><li>Tableros por vendedor e inmobiliaria</li></ul></div>
+  <div class="ph"><span>Fase 4</span><h3>Centro de proyectos</h3><ul><li>Catálogo de proyectos para afiliarse</li><li>Planes y cobro por suscripción</li><li>Editor de polígonos sobre la ortofoto</li></ul></div>
+ </div>
+ <h3 style="margin-top:34px">Decisiones para validar con las inmobiliarias</h3>
+ <div class="qs">
+  <div class="q"><b>¿Cuántas horas dura una separación y quién puede extenderla?</b><span class="mute">Propuesta: 48 h, extensión solo del promotor.</span></div>
+  <div class="q"><b>¿Qué ven las demás inmobiliarias de un lote separado?</b><span class="mute">Propuesta: inmobiliaria, vendedor, teléfono y vencimiento; nunca el cliente.</span></div>
+  <div class="q"><b>¿El vendedor puede vender por debajo del precio 2?</b><span class="mute">Propuesta: solo hasta consumir su comisión, con tope que fija la inmobiliaria.</span></div>
+  <div class="q"><b>¿Quién carga los polígonos?</b><span class="mute">Propuesta: se importan del plano del topógrafo (DWG o KML) en la fase 1; editor propio en la fase 4.</span></div>
+  <div class="q"><b>¿A quién se le cobra?</b><span class="mute">Opciones: al promotor por proyecto, a la inmobiliaria por afiliación, o un porcentaje por lote vendido.</span></div>
+ </div>
+</div></section>
+
+<footer>Plano Vivo · propuesta técnica y comercial · nombre provisional. Imágenes satelitales de fondo © Esri y sus proveedores.</footer>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+/* ---------- datos estáticos de las secciones ---------- */
+const $=s=>document.querySelector(s);
+
+const p1=1050*205000, p2=Math.round(p1*1.07/50000)*50000, p3=Math.round(p2*1.03/50000)*50000;
+const M=v=>'$ '+(v/1e6).toLocaleString('es-CO',{maximumFractionDigits:1})+' M';
+$('#p3').innerHTML=[
+ ['Precio 1 · dueño',p1,'var(--olive)','Lo recibe el promotor'],
+ ['Precio 2 · inmobiliaria',p2,'var(--sep)','+ '+M(p2-p1)+' margen'],
+ ['Precio 3 · vendedor',p3,'var(--acc)','+ '+M(p3-p2)+' sobreprecio'],
+].map(([n,v,c,t])=>`<div class="p3"><span>${n}</span><div class="b" style="width:${(v/p3*100).toFixed(1)}%;background:${c}">${t}</div><span class="v">${M(v)}</span></div>`).join('');
+
+$('#mods').innerHTML=[
+ ['Mapa y lotes','Plano satelital con polígonos, filtros por estado, ficha del lote, vista para el cliente.'],
+ ['Proyectos','Alta del proyecto, límites, vías, ortofoto, importación de polígonos (KML o GeoJSON) y reglas comerciales.'],
+ ['Organizaciones','Promotores e inmobiliarias, documentos, marca, políticas de margen, comisión y descuento.'],
+ ['Afiliaciones','Centro de proyectos: la inmobiliaria pide vender un proyecto y el promotor aprueba con su margen.'],
+ ['Equipo','Registro de vendedores, invitaciones, roles, comisiones individuales y metas.'],
+ ['Separaciones','Separar, liberar, vencer, extender, lista de espera y avisos.'],
+ ['Ventas y pagos','Cliente, promesa, abonos con soporte, escrituración, desistimiento.'],
+ ['Comisiones y tableros','Ganancia proyectada, causada y pagada; ranking por vendedor e inmobiliaria.'],
+ ['Sincronización','Paquete offline, cambios por cursor, cola de operaciones, resolución de conflictos y bitácora.'],
+].map(([t,d],i)=>`<div class="mod"><h3><small>${i+1}</small>${t}</h3><p>${d}</p></div>`).join('');
+
+$('#steps').innerHTML=[
+ ['Disponible','Cualquier vendedor afiliado lo puede ofrecer y separar.','var(--disp)'],
+ ['Separado','48 h a nombre de un cliente. Vence solo si no avanza.','var(--sep)'],
+ ['En negociación','Abono de separación registrado; se prepara la promesa.','var(--neg)'],
+ ['Promesa y pagos','Cuota inicial y cuotas; comisiones causadas.','#c2552f'],
+ ['Vendido','Escriturado. Precios congelados en la venta.','var(--ven)'],
+].map(([t,d,c])=>`<div class="step" style="background:${c}"><b>${t}</b><p>${d}</p></div>`).join('');
+
+$('#rules').innerHTML=[
+ ['1','Al abrir con internet, la app descarga solo los cambios desde su último cursor y queda al día.'],
+ ['2','Sin internet, muestra una franja fija: «Plano guardado a las 10:42. Otros pueden estar separando ahora».'],
+ ['3','Lo que se separa sin conexión queda pendiente, con borde punteado, en la cola del teléfono.'],
+ ['4','Al volver la señal, se envía la cola. Gana quien llegó primero al servidor, no quien tocó primero la pantalla.'],
+ ['5','Si perdió, el vendedor ve quién se le adelantó y queda primero en la lista de espera.'],
+].map(([k,t])=>`<div class="rule"><span class="k">${k}</span><p>${t}</p></div>`).join('');
+
+const T=[
+ ['Personas y organizaciones',[
+  ['usuarios','Cualquier persona que entra.','documento, nombres, email, telefono, password_hash, estado'],
+  ['organizaciones','Promotores e inmobiliarias.','tipo, nit, razon_social, margen_valor, comision_vendedor_pct, descuento_max_pct, muestra_contacto'],
+  ['organizacion_miembros','Quién trabaja con quién y con qué rol.','organizacion_id, usuario_id, rol, comision_pct, meta_mensual'],
+ ]],
+ ['Proyectos y lotes',[
+  ['proyectos','El loteo y sus reglas.','promotor_id, centro_lat/lng, limite_geojson, ortofoto_url, horas_separacion'],
+  ['lotes','Cada polígono con su precio 1.','codigo, area_m2, geometria (GeoJSON), precio_dueno, estado, version'],
+  ['proyecto_afiliaciones','Inmobiliaria suscrita a un proyecto.','proyecto_id, inmobiliaria_id, estado, margen_tipo, margen_valor'],
+  ['precios_inmobiliaria','Precio 2 cuando difiere del margen.','lote_id, inmobiliaria_id, precio'],
+  ['precios_vendedor','Precio 3 de cada vendedor.','lote_id, vendedor_id, precio, motivo, valido_hasta'],
+  ['lote_precio_dueno_historial','Cambios del precio 1.','lote_id, precio, usuario_id'],
+ ]],
+ ['Ventas',[
+  ['clientes','Privados de cada inmobiliaria.','inmobiliaria_id, nombre, documento, telefono, acepta_datos_en, uuid'],
+  ['separaciones','Quién tiene el lote y hasta cuándo.','uuid, lote_id, vendedor_id, vence_en, estado, origen'],
+  ['lista_espera','Interesados en un lote separado.','lote_id, inmobiliaria_id, vendedor_id, estado'],
+  ['ventas','Los tres precios congelados.','precio_dueno, precio_inmobiliaria, precio_final, forma_pago, estado'],
+  ['pagos','Abonos con soporte.','venta_id, concepto, valor, fecha, verificado_por'],
+  ['comisiones','Una fila por beneficiario.','beneficiario, concepto, base, porcentaje, valor, estado'],
+  ['documentos','Licencias, planos, promesas.','entidad, entidad_id, tipo, url, disponible_offline'],
+ ]],
+ ['Sincronización y trazabilidad',[
+  ['eventos','Bitácora y cursor de cambios.','seq, proyecto_id, entidad, accion, datos (JSON), visibilidad'],
+  ['dispositivos','Cada teléfono y su último cursor.','id (uuid), usuario_id, ultimo_seq'],
+  ['operaciones_sync','Lo que llegó de la cola offline.','uuid, tipo, payload, resultado, detalle'],
+  ['sesiones','Tokens por dispositivo.','token_hash, usuario_id, expira_en'],
+ ]],
+ ['Negocio de la plataforma',[
+  ['planes','Qué se cobra y a quién.','dirigido_a, cobro, valor, limites'],
+  ['suscripciones','Plan activo de cada cliente.','plan_id, organizacion_id, proyecto_id, estado'],
+ ]],
+];
+$('#tables').innerHTML=T.map(([g,ts])=>`<div class="grp">${g}</div><div class="tables">${ts.map(([n,d,c])=>`<div class="tb"><h3>${n}</h3><p>${d}</p><code>${c}</code></div>`).join('')}</div>`).join('');
+
+$('#cap').innerHTML=[
+ ['Hosting compartido','1 GB, 20 a 30 procesos',600,'300 a 600'],
+ ['VPS 2 GB','2 vCPU, 20 procesos PHP',2000,'1.500 a 3.000'],
+ ['VPS 4 GB','4 vCPU, 40 procesos PHP',6000,'4.000 a 8.000'],
+ ['VPS 8 GB','4 a 8 vCPU',12000,'10.000 a 15.000'],
+].map(([t,s,v,l])=>`<div class="crow"><div class="t"><b>${t}</b><span>${s}</span></div><div class="cbar"><div style="width:${Math.max(18,v/12000*100)}%">${l}</div></div></div>`).join('');
+
+$('#rank').innerHTML=[['Laura Gómez',412],['Andrés Ruiz',318],['Camila Ortiz',247],['Julián Mesa',165]]
+ .map(([n,v])=>`<div class="rk"><span>${n}</span><div class="bb"><div style="width:${v/412*100}%"></div></div><b>$ ${v} M</b></div>`).join('');
+
+/* ---------- demo del mapa ---------- */
+const hasLibs=window.React&&window.ReactDOM&&window.htm&&window.maplibregl;
+if(!hasLibs){ $('.loading').textContent='No se pudieron cargar las librerías del mapa. Revisa la conexión.'; }
+else {
+const {useState,useEffect,useRef,useReducer,useMemo}=React;
+const html=htm.bind(React.createElement);
+
+const CENTER=[-75.4226,6.1266]; // lng, lat del proyecto de ejemplo
+const ROT=-16*Math.PI/180;
+const ST={disponible:['Disponible','#22a06b'],separado:['Separado','#f5a524'],negociacion:['En negociación','#ef6a45'],vendido:['Vendido','#b4304a'],bloqueado:['Reservado','#8c8577']};
+const AG={alt:{n:'Altavista Inmobiliaria',pct:7},hor:{n:'Horizonte Propiedad Raíz',pct:6},and:{n:'Casa Andina Bienes Raíces',pct:8},ind:{n:'Independientes del promotor',pct:4}};
+const SELL={alt:[['Laura Gómez','300 555 0142'],['Andrés Ruiz','310 555 0187'],['Camila Ortiz','315 555 0120']],hor:[['Diego Marín','301 555 0118'],['Paula Restrepo','320 555 0163']],and:[['Sergio Vélez','312 555 0175']],ind:[['Natalia Cano','304 555 0139']]};
+const ME={ag:'alt',n:'Laura Gómez',tel:'300 555 0142'};
+const COM=1.5; // % comisión del vendedor sobre el precio 2
+const H=3600e3;
+
+const r50=v=>Math.round(v/50000)*50000;
+const fM=v=>'$ '+(v/1e6).toLocaleString('es-CO',{minimumFractionDigits:1,maximumFractionDigits:1})+' M';
+const fP=v=>'$ '+Math.round(v).toLocaleString('es-CO');
+const hhmm=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false});
+
+/* geometría: 3 manzanas de dos hileras, en metros, rotadas y llevadas a lng/lat */
+const MZ=[{k:'A',y:0,fr:[24,22,26,23,25,22,24],ppm:245000},{k:'B',y:104,fr:[25,23,22,26,24,23],ppm:218000},{k:'C',y:208,fr:[26,24,25,22,27],ppm:196000}];
+const D=44, OX=80, OY=148;
+const toLL=([x,y])=>{x-=OX;y-=OY;const xr=x*Math.cos(ROT)-y*Math.sin(ROT),yr=x*Math.sin(ROT)+y*Math.cos(ROT);
+ return [CENTER[0]+xr/(111320*Math.cos(CENTER[1]*Math.PI/180)),CENTER[1]+yr/110574];};
+const ring=pts=>[...pts,pts[0]].map(toLL);
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const BASE=[];
+MZ.forEach(m=>[0,1].forEach(row=>{let x=0;m.fr.forEach((f,i)=>{
+ const y0=m.y+row*D, n=row*m.fr.length+i+1, code=m.k+'-'+String(n).padStart(2,'0');
+ const area=f*D, dueno=r50(area*m.ppm*(0.96+rnd()*0.08));
+ BASE.push({code,mz:m.k,f,d:D,area,dueno,ring:ring([[x,y0],[x+f,y0],[x+f,y0+D],[x,y0+D]]),c:toLL([x+f/2,y0+D/2])});
+ x+=f;});}));
+const ROADS=[[[-14,-14],[-14,310],[0,310],[0,-14]],[[0,-14],[170,-14],[170,0],[0,0]],[[0,88],[170,88],[170,104],[0,104]],[[0,192],[150,192],[150,208],[0,208]],[[0,296],[130,296],[130,310],[0,310]]].map(ring);
+const LIMIT=ring([[-30,-30],[190,-30],[190,326],[-30,326]]);
+const precio2=(l,ag='alt')=>r50(l.dueno*(1+AG[ag].pct/100));
+
+const now0=Date.now();
+const sepOf=(ag,i,hLeft,cli)=>({ag,v:SELL[ag][i][0],tel:SELL[ag][i][1],hasta:now0+hLeft*H,desde:now0-(48-hLeft)*H,cli});
+const INIT0={'A-03':['vendido',sepOf('hor',0,0)],'A-09':['vendido',sepOf('alt',1,0)],'B-02':['vendido',sepOf('and',0,0)],
+ 'A-05':['negociacion',sepOf('alt',0,30,'Jorge Arango')],'B-08':['negociacion',sepOf('hor',1,40)],
+ 'A-11':['separado',sepOf('hor',0,19)],'B-05':['separado',sepOf('hor',1,6)],'C-03':['separado',sepOf('and',0,27)],
+ 'B-10':['separado',sepOf('alt',0,31,'Familia Duque')],'C-07':['separado',sepOf('alt',1,44,'Marta Ríos')],'C-10':['bloqueado',null],'A-13':['separado',sepOf('ind',0,12)]};
+const INIT={};BASE.forEach(b=>{const s=INIT0[b.code];INIT[b.code]={estado:s?s[0]:'disponible',sep:s?s[1]:null,pend:false,espera:0};});
+
+const ev=(txt,k='')=>({t:Date.now(),txt,k,id:Math.random()});
+const put=(lots,id,patch)=>({...lots,[id]:{...lots[id],...patch}});
+
+function reducer(s,a){
+ switch(a.type){
+  case 'remote':{
+   const server=put(s.server,a.id,a.patch);
+   if(s.online) return {...s,server,local:put(s.local,a.id,a.patch),feed:[a.ev,...s.feed].slice(0,12)};
+   return {...s,server,missed:[a.ev,...s.missed]};
+  }
+  case 'sep':{
+   if(s.online){
+    if(s.server[a.id].estado!=='disponible') return {...s,feed:[ev(a.id+' ya no está disponible.','ko'),...s.feed]};
+    const p={estado:'separado',sep:a.sep,pend:false};
+    return {...s,server:put(s.server,a.id,p),local:put(s.local,a.id,p),feed:[ev('Separaste '+a.id+' para '+(a.sep.cli||'tu cliente')+'. Vence en 48 h, a las '+hhmm(a.sep.hasta)+'.','ok'),...s.feed]};
+   }
+   return {...s,local:put(s.local,a.id,{estado:'separado',sep:a.sep,pend:true}),outbox:[...s.outbox,{id:a.id,sep:a.sep}],
+    feed:[ev(a.id+' separado en tu teléfono. Pendiente de confirmar cuando vuelva la señal.','pend'),...s.feed]};
+  }
+  case 'release':{
+   const p={estado:'disponible',sep:null,pend:false};
+   return {...s,server:put(s.server,a.id,p),local:put(s.local,a.id,p),feed:[ev('Liberaste '+a.id+'.'),...s.feed]};
+  }
+  case 'wait':{
+   const n=(s.server[a.id].espera||0)+1;
+   return {...s,server:put(s.server,a.id,{espera:n}),local:put(s.local,a.id,{espera:n}),feed:[ev('Quedaste de '+n+'.º en la lista de espera de '+a.id+'.','ok'),...s.feed]};
+  }
+  case 'offline': return {...s,online:false,saved:Date.now(),missed:[],feed:[ev('Sin conexión. Trabajas con el plano guardado a las '+hhmm(Date.now())+'.','pend'),...s.feed]};
+  case 'online':{
+   let server=s.server;const res=[];
+   for(const op of s.outbox){
+    const cur=server[op.id];
+    if(cur.estado==='disponible'){server=put(server,op.id,{estado:'separado',sep:op.sep,pend:false});res.push(ev(op.id+' confirmado: llegaste primero. Es tuyo hasta las '+hhmm(op.sep.hasta)+'.','ok'));}
+    else{const n=(cur.espera||0)+1;server=put(server,op.id,{espera:n});
+     res.push(ev(op.id+' lo separó '+(cur.sep?cur.sep.v+' ('+AG[cur.sep.ag].n+') a las '+hhmm(cur.sep.desde):'otra persona')+', antes de que tu teléfono se conectara. Quedaste 1.º en la lista de espera.','ko'));}
+   }
+   const info=s.missed.length?[ev('Al reconectar llegaron '+s.missed.length+' cambio'+(s.missed.length>1?'s':'')+' de otros vendedores.','')]:[];
+   return {...s,online:true,server,local:server,outbox:[],missed:[],feed:[...res,...info,...s.missed.slice(0,4),...s.feed].slice(0,14)};
+  }
+  case 'save': return {...s,saved:Date.now(),feed:[ev('Plano guardado en el teléfono: '+BASE.length+' lotes, precios y ortofoto.','ok'),...s.feed]};
+  default: return s;
+ }
+}
+
+function MapView({lots,sel,filter,onPick}){
+ const box=useRef(null),map=useRef(null),ready=useRef(false),pick=useRef(onPick);
+ pick.current=onPick;
+ const data=useMemo(()=>({type:'FeatureCollection',features:BASE.map((b,i)=>({type:'Feature',id:i,
+  properties:{code:b.code,estado:lots[b.code].estado,pend:!!lots[b.code].pend,sel:b.code===sel,dim:!!filter&&lots[b.code].estado!==filter},
+  geometry:{type:'Polygon',coordinates:[b.ring]}}))}),[lots,sel,filter]);
+ const dataRef=useRef(data);dataRef.current=data;
+
+ useEffect(()=>{
+  const m=new maplibregl.Map({container:box.current,center:CENTER,zoom:16.6,bearing:-16,maxZoom:19.5,minZoom:13,attributionControl:{compact:true},
+   style:{version:8,sources:{sat:{type:'raster',tileSize:256,maxzoom:19,attribution:'Imágenes © Esri, Maxar, Earthstar Geographics',
+    tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']}},
+    layers:[{id:'bg',type:'background',paint:{'background-color':'#c9b89a'}},{id:'sat',type:'raster',source:'sat',paint:{'raster-saturation':0.08,'raster-contrast':0.05}}]}});
+  map.current=m;
+  m.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+  const col=['match',['get','estado'],...Object.entries(ST).flatMap(([k,v])=>[k,v[1]]),'#888'];
+  m.on('load',()=>{
+   m.addSource('limite',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[LIMIT]}}});
+   m.addSource('vias',{type:'geojson',data:{type:'FeatureCollection',features:ROADS.map(r=>({type:'Feature',geometry:{type:'Polygon',coordinates:[r]}}))}});
+   m.addSource('lotes',{type:'geojson',data:dataRef.current});
+   m.addLayer({id:'limite',type:'line',source:'limite',paint:{'line-color':'#fff4e2','line-width':2,'line-dasharray':[3,2],'line-opacity':.9}});
+   m.addLayer({id:'vias',type:'fill',source:'vias',paint:{'fill-color':'#f3e6cf','fill-opacity':.78}});
+   m.addLayer({id:'glow',type:'line',source:'lotes',paint:{'line-color':col,'line-width':9,'line-blur':6,'line-opacity':['case',['get','dim'],0,.55]}});
+   m.addLayer({id:'fill',type:'fill',source:'lotes',paint:{'fill-color':col,'fill-opacity':['case',['get','dim'],.06,['get','sel'],.8,['boolean',['feature-state','hover'],false],.7,.44]}});
+   m.addLayer({id:'line',type:'line',source:'lotes',paint:{'line-color':'#ffffff','line-width':['case',['get','sel'],3.4,1.2],'line-opacity':['case',['get','dim'],.35,.95]}});
+   m.addLayer({id:'pend',type:'line',source:'lotes',filter:['==',['get','pend'],true],paint:{'line-color':'#2b2017','line-width':2.6,'line-dasharray':[1.5,1.2]}});
+   BASE.forEach(b=>{const el=document.createElement('div');el.className='lbl';el.textContent=b.code;new maplibregl.Marker({element:el}).setLngLat(b.c).addTo(m);});
+   let hov=null;
+   m.on('mousemove','fill',e=>{const f=e.features[0];if(hov!==null)m.setFeatureState({source:'lotes',id:hov},{hover:false});hov=f.id;m.setFeatureState({source:'lotes',id:hov},{hover:true});m.getCanvas().style.cursor='pointer';});
+   m.on('mouseleave','fill',()=>{if(hov!==null)m.setFeatureState({source:'lotes',id:hov},{hover:false});hov=null;m.getCanvas().style.cursor='';});
+   m.on('click','fill',e=>pick.current(e.features[0].properties.code));
+   const z=()=>box.current&&box.current.classList.toggle('far',m.getZoom()<16.2);m.on('zoom',z);z();
+   ready.current=true;
+   const ld=box.current.parentElement.querySelector('.loading');if(ld)ld.remove();
+  });
+  return ()=>m.remove();
+ },[]);
+
+ useEffect(()=>{if(ready.current)map.current.getSource('lotes').setData(data);},[data]);
+ useEffect(()=>{const b=BASE.find(x=>x.code===sel);if(b&&map.current&&ready.current)map.current.easeTo({center:b.c,zoom:Math.max(map.current.getZoom(),17.2),duration:700});},[sel]);
+ return html`<div id="map" ref=${box}></div>`;
+}
+
+function Prices({b,l,role,mk,setMk}){
+ const p2=precio2(b), p3=r50(p2*(1+mk/100)), com=p2*COM/100, sobre=p3-p2, gana=com+sobre;
+ if(role==='cliente') return html`<div class="prices">
+   <div class="prow big"><span>Precio</span><b>${fM(p3)}</b></div>
+   <div class="prow"><span>Precio por m²</span><b>${fP(p3/b.area)}</b></div>
+   <div class="prow"><span>Separa con</span><b>$ 3.000.000</b></div></div>`;
+ if(role==='promotor') return html`<div class="prices">
+   <div class="prow big"><span>Precio 1 · lo que recibes</span><b>${fM(b.dueno)}</b></div>
+   ${Object.entries(AG).map(([k,a])=>html`<div class="prow" key=${k}><span>${a.n} (+${a.pct} %)</span><b>${fM(precio2(b,k))}</b></div>`)}</div>`;
+ if(role==='inmobiliaria'){const net=p2-b.dueno-com;return html`<div class="prices">
+   <div class="prow"><span>Precio 1 · dueño</span><b>${fM(b.dueno)}</b></div>
+   <div class="prow big"><span>Precio 2 · Altavista (+${AG.alt.pct} %)</span><b>${fM(p2)}</b></div>
+   <div class="prow"><span>Comisión al vendedor (${COM} %)</span><b>− ${fM(com)}</b></div>
+   <div class="prow gain"><span>Margen neto de la inmobiliaria</span><b>${fM(net)}</b></div></div>
+   <div class="chain"><div style=${{flex:b.dueno,background:'var(--olive)'}}></div><div style=${{flex:net,background:'var(--sep)'}}></div><div style=${{flex:com,background:'var(--acc)'}}></div></div>`;}
+ return html`<div class="prices">
+   <div class="prow"><span>Precio 2 · te lo da Altavista</span><b>${fM(p2)}</b></div>
+   <div class="prow big"><span>Tu precio al cliente</span><b>${fM(p3)}</b></div></div>
+  <div class="slider"><label for="mk"><span>${mk<0?'Descuento':'Sobreprecio'}</span><span>${mk>0?'+':''}${mk.toLocaleString('es-CO')} %</span></label>
+   <input id="mk" type="range" min=${-COM} max="10" step="0.5" value=${mk} onInput=${e=>setMk(+e.target.value)}/></div>
+  <div class="prices">
+   <div class="prow"><span>Comisión ${COM} % sobre precio 2</span><b>${fM(com)}</b></div>
+   <div class=${'prow '+(sobre<0?'loss':'gain')}><span>${sobre<0?'Descuento que asumes':'Sobreprecio'}</span><b>${fM(sobre)}</b></div>
+   <div class=${'prow '+(gana>0?'gain':'loss')}><span>Tu ganancia</span><b>${fM(gana)}</b></div></div>`;
+}
+
+function Panel({s,dispatch,role,sel,mk,setMk}){
+ const [cli,setCli]=useState('');
+ const b=BASE.find(x=>x.code===sel), l=s.local[sel];
+ if(!b) return html`<div class="pscroll"><h3>Toca un lote en el mapa</h3><p class="mute">Verás su estado, precios y quién lo tiene.</p></div>`;
+ const st=ST[l.estado], mine=l.sep&&l.sep.ag===ME.ag, mySep=l.sep&&l.sep.v===ME.n;
+ const left=l.sep&&l.sep.hasta>Date.now()?Math.ceil((l.sep.hasta-Date.now())/H):0;
+ const canSep=l.estado==='disponible'&&(role==='vendedor'||role==='inmobiliaria');
+ const doSep=()=>{const t=Date.now();dispatch({type:'sep',id:sel,sep:{ag:ME.ag,v:ME.n,tel:ME.tel,desde:t,hasta:t+48*H,cli:cli.trim()||null}});setCli('');};
+ let who=null;
+ if(l.sep&&role!=='cliente'&&l.estado!=='disponible'){
+  const stage=l.estado==='vendido'?'Vendido por':l.estado==='negociacion'?'En negociación con':'Separado por';
+  who=html`<div class="who"><div class="mute">${stage}</div>
+   <b>${l.sep.v}</b> · ${AG[l.sep.ag].n}<br/>
+   ${l.estado!=='vendido'?html`<span>Tel. ${l.sep.tel}</span>`:null}
+   ${l.estado==='separado'?html`<div style=${{marginTop:'6px'}}>${l.pend?'Pendiente de sincronizar':left?'Vence en '+left+' h ('+new Date(l.sep.hasta).toLocaleDateString('es-CO',{weekday:'short'})+' '+hhmm(l.sep.hasta)+')':'Vencida, por liberar'}</div>`:null}
+   ${(mine||role==='promotor')&&l.sep.cli?html`<div class="mute" style=${{marginTop:'6px'}}>Cliente: ${l.sep.cli}</div>`:null}
+   ${l.espera?html`<div class="mute" style=${{marginTop:'6px'}}>${l.espera} en lista de espera</div>`:null}</div>`;
+ }
+ return html`<div class="pscroll">
+  <div class="lhead"><h3>Lote ${b.code}</h3><span class="tag" style=${{background:st[1]}}>${l.pend?'Separado (pendiente)':st[0]}</span></div>
+  <div class="facts"><span>Manzana ${b.mz}</span><span>${b.area.toLocaleString('es-CO')} m²</span><span>${b.f} × ${b.d} m</span></div>
+  <${Prices} b=${b} l=${l} role=${role} mk=${mk} setMk=${setMk}/>
+  ${who}
+  ${role==='cliente'&&l.estado!=='disponible'?html`<p class="mute">Este lote ya no está disponible. Pregúntale a tu asesor por lotes parecidos.</p>`:null}
+  ${canSep?html`<div class="field"><label for="cli">Cliente (opcional)</label><input id="cli" value=${cli} onInput=${e=>setCli(e.target.value)} placeholder="Nombre del cliente" autocomplete="off"/></div>
+   <button class="btn acc" onClick=${doSep}>Separar por 48 horas</button>
+   ${!s.online?html`<p class="note">Sin conexión: quedará pendiente. Si otro vendedor lo separa antes de que vuelva tu señal, el lote será suyo.</p>`:null}`:null}
+  ${l.estado==='separado'&&mySep&&!l.pend&&s.online&&role!=='cliente'?html`<button class="btn ghost" onClick=${()=>dispatch({type:'release',id:sel})}>Liberar lote</button>`:null}
+  ${(l.estado==='separado'||l.estado==='negociacion')&&!mine&&(role==='vendedor'||role==='inmobiliaria')?html`<button class="btn ghost" disabled=${!s.online} onClick=${()=>dispatch({type:'wait',id:sel})}>Unirme a la lista de espera</button>`:null}
+ </div>
+ <div class="feed"><h4>Movimientos del proyecto</h4><ul>${s.feed.map(f=>html`<li key=${f.id} class=${f.k+' flash'}><time>${hhmm(f.t)}</time><span>${f.txt}</span></li>`)}</ul></div>`;
+}
+
+function App(){
+ const [s,dispatch]=useReducer(reducer,null,()=>({server:INIT,local:INIT,online:true,outbox:[],missed:[],saved:null,
+  feed:[ev('Diego Marín (Horizonte) separó A-11.'),ev('Laura Gómez registró abono en A-05.')]}));
+ const [sel,setSel]=useState('A-02'), [role,setRole]=useState('vendedor'), [filter,setFilter]=useState(null), [mk,setMk]=useState(3), [,tick]=useState(0);
+ const sRef=useRef(s);sRef.current=s;const selRef=useRef(sel);selRef.current=sel;const raced=useRef(false);
+
+ useEffect(()=>{const t=setInterval(()=>tick(x=>x+1),30000);return ()=>clearInterval(t);},[]);
+ // simulación: otros vendedores trabajando al mismo tiempo
+ useEffect(()=>{const t=setInterval(()=>{
+  if(document.hidden)return;
+  const sv=sRef.current.server, out=sRef.current.outbox.map(o=>o.id), codes=BASE.map(b=>b.code);
+  const free=codes.filter(c=>sv[c].estado==='disponible'&&c!==selRef.current&&!out.includes(c));
+  const sepd=codes.filter(c=>sv[c].estado==='separado'&&sv[c].sep&&sv[c].sep.ag!=='alt'&&c!==selRef.current);
+  const others=['hor','and','ind'], ag=others[Math.floor(Math.random()*3)], who=SELL[ag][Math.floor(Math.random()*SELL[ag].length)];
+  const r=Math.random();
+  if((free.length<14||r<.3)&&sepd.length){const id=sepd[Math.floor(Math.random()*sepd.length)];
+   if(r<.12) dispatch({type:'remote',id,patch:{estado:'negociacion'},ev:ev(sv[id].sep.v+' registró abono en '+id+'.')});
+   else dispatch({type:'remote',id,patch:{estado:'disponible',sep:null,espera:0},ev:ev('Venció la separación de '+id+'. Vuelve a estar disponible.','ok')});
+  } else if(free.length){const id=free[Math.floor(Math.random()*free.length)],t=Date.now();
+   dispatch({type:'remote',id,patch:{estado:'separado',sep:{ag,v:who[0],tel:who[1],desde:t,hasta:t+48*H}},ev:ev(who[0]+' ('+AG[ag].n.split(' ')[0]+') separó '+id+'.')});}
+ },9000);return ()=>clearInterval(t);},[]);
+
+ // la primera separación sin conexión choca con otro vendedor, para mostrar la regla
+ const act=a=>{dispatch(a);
+  if(a.type==='sep'&&!sRef.current.online&&!raced.current){raced.current=true;const id=a.id;
+   setTimeout(()=>{const t=Date.now()-60e3;dispatch({type:'remote',id,patch:{estado:'separado',sep:{ag:'hor',v:'Paula Restrepo',tel:'320 555 0163',desde:t,hasta:t+48*H}},ev:ev('Paula Restrepo (Horizonte) separó '+id+'.')});},1500);}
+ };
+ const toggleNet=()=>{if(s.online){if(!s.saved)dispatch({type:'save'});dispatch({type:'offline'});}else dispatch({type:'online'});};
+ const counts=useMemo(()=>{const c={};Object.values(s.local).forEach(l=>c[l.estado]=(c[l.estado]||0)+1);return c;},[s.local]);
+ const pend=s.outbox.length;
+
+ return html`<div class="mapw">
+   <${MapView} lots=${s.local} sel=${sel} filter=${filter} onPick=${setSel}/>
+   <div class="bar">
+    <button class=${'pill'+(s.online?'':' off')} onClick=${toggleNet} aria-pressed=${!s.online}>
+     <span class="dot" style=${{background:s.online?'#22a06b':'#ff9b57'}}></span>${s.online?'En línea':'Sin conexión'+(pend?' · '+pend+' pendiente'+(pend>1?'s':''):'')}</button>
+    <button class="pill" onClick=${()=>dispatch({type:'save'})}>${s.saved?'Plano guardado '+hhmm(s.saved):'Descargar plano'}</button>
+    <div class="roles" role="group" aria-label="Ver como">
+     ${[['vendedor','Vendedor'],['inmobiliaria','Inmobiliaria'],['promotor','Promotor'],['cliente','Cliente']].map(([k,n])=>html`<button key=${k} aria-pressed=${role===k} onClick=${()=>setRole(k)}>${n}</button>`)}
+    </div>
+    ${!s.online?html`<div class="warn"><b>Plano guardado a las ${hhmm(s.saved||Date.now())}.</b> Otros vendedores pueden estar separando lotes ahora mismo. Lo que separes queda pendiente: <b>gana quien llegue primero al servidor.</b></div>`:null}
+   </div>
+   <div class="legend">${Object.entries(ST).map(([k,[n,c]])=>html`<button key=${k} class="pill" aria-pressed=${filter===k} onClick=${()=>setFilter(filter===k?null:k)}><span class="dot" style=${{background:c}}></span>${n} <b>${counts[k]||0}</b></button>`)}</div>
+  </div>
+  <aside class="panel"><${Panel} s=${s} dispatch=${act} role=${role} sel=${sel} mk=${mk} setMk=${setMk}/></aside>`;
+}
+
+ReactDOM.createRoot($('.shell')).render(html`<${App}/>`);
+const tip=document.createElement('p');tip.className='sample';tip.textContent='Demostración con lotes, inmobiliarias y vendedores de ejemplo. Prueba: pasa a «Sin conexión», separa un lote y vuelve a conectarte.';
+$('#app').appendChild(tip);
+}
+}
+</script>
+</body>
+</html>
